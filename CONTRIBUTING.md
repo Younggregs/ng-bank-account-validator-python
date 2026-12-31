@@ -70,3 +70,44 @@ uv run pytest tests/test_compatibility.py --no-cov
 
 Only regeneration requires Node.js. The exporter uses synthetic data and
 intercepts provider requests locally.
+
+## Publishing to PyPI
+
+### One-time setup
+
+The maintainer must enable two-factor authentication on PyPI. Before the
+first upload, add a GitHub pending publisher in the
+[PyPI publishing settings](https://pypi.org/manage/account/publishing/).
+
+| Field | Value |
+| --- | --- |
+| PyPI project | `ng-bank-account-validator` |
+| Owner | `Younggregs` |
+| Repository | `ng-bank-account-validator-python` |
+| Workflow filename | `publish.yml` |
+| Environment | `pypi` |
+
+The GitHub environment permits only tags matching `v*`. The publish job uses
+a short-lived identity token. No PyPI password or API token belongs in the
+repository. A pending publisher does not reserve the project name.
+See [PyPI's first-release guide](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
+
+### Releasing a stable version
+
+1. Update the version in `pyproject.toml`, run `uv lock`, and review the
+   installation instructions and release notes. Merge the release PR into main.
+2. Run **PyPI release** manually from GitHub Actions on main for a dry run.
+   Inspect the tested wheel and source archive in `python-distributions`.
+   Manual runs always skip publishing.
+3. Publish a stable GitHub Release at the reviewed main commit. Its tag must
+   exactly match the built version with a leading `v`, for example `v1.0.0`.
+   Publishing the GitHub Release triggers the live PyPI upload. Pushing a tag
+   alone, saving a draft or marking a release as a prerelease skips the upload.
+4. Confirm all six CI jobs and the PyPI upload succeeded. Verify the package
+   version and hashes on PyPI against the workflow summary, then install the
+   exact version in a fresh environment.
+
+The release workflow uploads the same distributions tested by the Python 3.12
+job after the entire matrix passes. Only the publish job receives OIDC write
+permission. If an upload fails, inspect PyPI before retrying because published
+files cannot be overwritten.
