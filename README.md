@@ -11,12 +11,10 @@ cannot confirm that an account exists or identify its owner.
 
 ## Quick start
 
-Install the development package from a checkout in a Python 3.10+ virtual environment.
+Install the package in a Python 3.10+ virtual environment.
 
 ```sh
-git clone https://github.com/Younggregs/ng-bank-account-validator-python.git
-cd ng-bank-account-validator-python
-python -m pip install .
+python -m pip install ng-bank-account-validator
 ```
 
 Start with a Nigerian Uniform Bank Account Number (NUBAN) checksum. These
@@ -334,6 +332,10 @@ return only the fields your caller needs.
 
 See the [contributor guide](https://github.com/Younggregs/ng-bank-account-validator-python/blob/main/CONTRIBUTING.md)
 for local checks, package verification, directory updates and compatibility fixtures.
+
+## Author
+
+Retzam Danladi
 
 ## License
 
