@@ -16,6 +16,11 @@ dependencies = [
     "httpx>=0.28.1,<1",
 ]
 
+[project.urls]
+Repository = "https://github.com/Younggregs/ng-bank-account-validator-python"
+Documentation = "https://github.com/Younggregs/ng-bank-account-validator-python#api-reference"
+Issues = "https://github.com/Younggregs/ng-bank-account-validator-python/issues"
+
 [dependency-groups]
 dev = ["pytest>=8", "pytest-cov>=6", "ruff>=0.11", "mypy>=1.15"]
 

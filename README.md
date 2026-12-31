@@ -4,9 +4,23 @@ Python 3.10+ library for offline Nigerian bank searches, NUBAN checksums and
 Paystack and Flutterwave account and card BIN lookups. A matching checksum
 cannot confirm that an account exists or identify its owner.
 
-## Local installation
+[Quick start](#quick-start) · [API reference](#api-reference) ·
+[Provider lookups](#paystack-and-flutterwave-lookups) ·
+[Async](#asynchronous-lookups) · [Errors](#handling-failures) ·
+[Directory](#offline-directory)
 
-From the repository root, run `python -m pip install .` in a virtual environment.
+## Quick start
+
+Install the development package from a checkout in a Python 3.10+ virtual environment.
+
+```sh
+git clone https://github.com/Younggregs/ng-bank-account-validator-python.git
+cd ng-bank-account-validator-python
+python -m pip install .
+```
+
+Start with a Nigerian Uniform Bank Account Number (NUBAN) checksum. These
+functions run locally without API keys.
 
 ```python
 from ng_bank_account_validator import generate_check_digit, validate_checksum
@@ -23,6 +37,63 @@ Provider routing codes can differ from these prefixes.
 Generation requires a nine-digit serial and a valid prefix. Malformed inputs
 raise `TypeError`. Validation accepts a ten-digit account number and returns
 `False` for malformed inputs or a mismatched digit.
+
+## API reference
+
+Import public names from `ng_bank_account_validator`. Keep account numbers,
+BINs and codes as strings. A leading zero is significant.
+
+### Offline functions and methods
+
+The first two functions are module exports. The remaining methods are
+available on both `Nuban` and `AsyncNuban` without creating an instance.
+
+| Call | Result |
+| --- | --- |
+| `generate_check_digit(serial, nuban_code)` | Integer from 0 to 9 |
+| `validate_checksum(account_number, nuban_code)` | Boolean checksum match |
+| `get_bank(value, property)` | First matching `Bank` or `None` |
+| `get_possible_nuban_banks(account_number, banks=BANKS)` | List of checksum candidates in input order |
+| `get_provider_bank_code(bank, provider)` | String, `None` or `ProviderCodeStatus.UNVERIFIED` |
+| `get_provider_banks(provider, banks=BANKS)` | List of mapped, non-historical banks |
+| `search_banks(query="", *, banks=BANKS, provider=None, include_historical=False, has_nuban_code=None, limit=None)` | Matching banks, exact matches first |
+| `rank_banks(banks=BANKS, weights_by_slug=None)` | New list ordered by weight |
+
+Use a positive integer for `limit`. Set `has_nuban_code=True` to include only
+banks with a valid prefix, `False` for those without one, or `None` for both.
+Parameters after `*` must be passed by name.
+
+### Provider clients
+
+Construct `Nuban(api_key, provider, *, timeout_ms=10000, transport=None)`
+or `AsyncNuban` with the same arguments. Choose `PaymentProvider.PAYSTACK`
+or `PaymentProvider.FLUTTERWAVE`. The environment variable names used below
+are examples. Your application reads the key and passes it to the client.
+
+| Method | Result |
+| --- | --- |
+| `validate_account(account_number, bank_code, *, timeout_ms=None)` | `AccountValidationResponse` |
+| `resolve_card_bin(first_six_digits, *, timeout_ms=None)` | `CardBinResponse` |
+| `close()` on the sync client or `await aclose()` on the async client | Releases connections |
+
+Use a positive integer timeout up to 2,147,483,647 milliseconds. Each HTTPX
+operation has its own timeout, so a request can take longer overall.
+A per-call override affects only that call. For tests, pass a trusted
+`httpx.MockTransport` with dummy credentials. The transport receives the
+authorization header.
+
+### Response types
+
+Both lookups return either `Success` with `status=True`, `message` and `data`,
+or `Failure` with `status=False`, `message` and `error_code`.
+
+| Success payload | Fields |
+| --- | --- |
+| `AccountData` | `account_number`, `account_name`, optional `bank_code` |
+| `CardBinData` | `bin`, `bank`, `country_code`, `country_name`, `brand` (`CardBrand`), `card_type` (`CardType`), optional `linked_bank_id` |
+
+Optional fields default to `None`. A successful account lookup does not
+establish the caller's ownership of the account.
 
 ## Paystack and Flutterwave lookups
 
@@ -96,6 +167,37 @@ tasks on the same event loop can share a client. In a web application, create
 one client per provider and credential at startup and call `await client.aclose()`
 at shutdown. Task cancellation propagates to the caller. Offline methods
 remain synchronous.
+
+## Handling failures
+
+Invalid credentials at construction (empty keys or characters outside visible
+ASCII), unsupported provider arguments and invalid default timeouts raise
+`ValueError`. The provider checks whether the key is authorized when you
+make a request. Branch on `ValidationErrorCode` for lookup failures.
+
+```python
+from ng_bank_account_validator import Nuban, PaymentProvider, ValidationErrorCode
+
+# A malformed account number is rejected locally before any request.
+with Nuban("dummy", PaymentProvider.PAYSTACK) as client:
+    result = client.validate_account("123", "011")
+    assert not result.status
+    assert result.error_code is ValidationErrorCode.INVALID_ACCOUNT_NUMBER
+```
+
+| Error codes | What to check |
+| --- | --- |
+| `INVALID_ACCOUNT_NUMBER`, `INVALID_CARD_BIN`, `INVALID_BANK_CODE` | Check digit counts and use an ASCII alphanumeric provider code. |
+| `BANK_NOT_SUPPORTED`, `BANK_CODE_UNAVAILABLE` | The bank is explicitly unsupported or lacks a verified mapping. Check the provider directory. |
+| `INVALID_TIMEOUT`, `INVALID_REQUEST_OPTIONS` | Check the timeout override and request inputs. |
+| `AUTHENTICATION_FAILED`, `PERMISSION_DENIED` | Check the key and provider permissions on the server. |
+| `RATE_LIMITED` | Pause requests and follow the provider's rate limits. |
+| `REQUEST_TIMEOUT`, `NETWORK_ERROR`, `PROVIDER_UNAVAILABLE` | Check connectivity and service availability. |
+| `PROVIDER_ERROR`, `INVALID_RESPONSE` | The provider rejected the request or returned an unexpected response. |
+
+The shared enum also includes `UNSUPPORTED_PROVIDER`, `REQUEST_CANCELLED`
+and `UNKNOWN_ERROR` for SDK compatibility. Python raises `ValueError` for an
+unsupported constructor provider and propagates async task cancellation.
 
 ## Offline directory
 
@@ -186,6 +288,11 @@ to zero. Use finite nonnegative weights, including zero to reset a preference.
 
 ## Bank records
 
+Construct `Bank` with keyword arguments. Supply an integer `id` and nonblank
+strings for `slug`, `name` and `code`. Optional fields include `aliases`,
+`provider_codes`, `historical_reason` (`"merged"` or `"revoked"`), `nuban_code`,
+`old_code` and `weight`.
+
 Use `Bank` to describe a custom directory entry. Keep the directory identifier,
 checksum prefix and provider codes separate. This example uses fictional data.
 
@@ -223,69 +330,10 @@ objects' default representations. This does not redact direct field access,
 `error_code` for failures. Treat provider messages as untrusted text and
 return only the fields your caller needs.
 
-## Provider transport for contributors
+## Contributing
 
-Each HTTPX client binds its key to its provider's HTTPS
-host and disables redirects. Its default timeout is 10,000 milliseconds per
-operation (connect, read, write or pool wait). A request may take longer
-overall. A per-call override applies only to that request.
-
-Use mock transports and synthetic data for tests.
-
-## Development
-
-With uv installed, run the following from the project root.
-
-```sh
-uv sync --locked
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy src tests scripts
-uv run pytest
-uv build
-uv run python scripts/check_package.py
-```
-
-### Continuous integration
-
-GitHub Actions tests the installed wheel on Python 3.10 through 3.15.
-Each job builds a wheel from the source archive, verifies both file lists
-and compares packaged modules and bank data with the checkout. The checker
-expects a single release in `dist/` and uses Git to identify tracked files.
-Move older builds elsewhere before checking a new version.
-
-The suite measures branch coverage and enforces a 95% combined threshold.
-Each job posts a coverage table to its summary. Download the Python version's
-coverage artifact within seven days and open `index.html` for line-level details.
-Python 3.12 also runs Ruff and strict mypy.
-
-### Directory updates
-
-To refresh the snapshot from a trusted, built TypeScript checkout, run
-`node scripts/export-directory.mjs ../ng-bank-account-validator` with Node.js 22+
-and review the JSON diff and test counts. Python users need no Node.js installation.
-
-## Cross-language compatibility
-
-The pytest suite replays offline examples from the published TypeScript SDK
-2.0.0. It checks error codes, checksum candidates, searches, ranking and
-mocked Paystack and Flutterwave requests. Both Python clients must agree on
-the same typed results. Provider failure messages can vary, so the fixtures
-compare error codes. Optional fields absent in JavaScript map to Python `None`.
-
-To regenerate the fixtures from the repository root with Node.js 22 or newer,
-run the following commands and review the diff before committing.
-
-```sh
-ref=$(mktemp -d)
-npm install --prefix "$ref" --ignore-scripts --no-audit --no-fund ng-bank-account-validator@2.0.0
-node scripts/export-compatibility.mjs "$ref/node_modules/ng-bank-account-validator"
-git diff -- tests/fixtures/sdk.json
-uv run pytest tests/test_compatibility.py --no-cov
-```
-
-Only regeneration requires Node.js. The exporter uses synthetic data and
-intercepts provider requests locally.
+See the [contributor guide](https://github.com/Younggregs/ng-bank-account-validator-python/blob/main/CONTRIBUTING.md)
+for local checks, package verification, directory updates and compatibility fixtures.
 
 ## License
 
