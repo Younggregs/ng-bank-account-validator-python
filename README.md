@@ -240,10 +240,26 @@ With uv installed, run the following from the project root.
 uv sync --locked
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy src tests
+uv run mypy src tests scripts
 uv run pytest
 uv build
+uv run python scripts/check_package.py
 ```
+
+### Continuous integration
+
+GitHub Actions tests the installed wheel on Python 3.10 through 3.15.
+Each job builds a wheel from the source archive, verifies both file lists
+and compares packaged modules and bank data with the checkout. The checker
+expects a single release in `dist/` and uses Git to identify tracked files.
+Move older builds elsewhere before checking a new version.
+
+The suite measures branch coverage and enforces a 95% combined threshold.
+Each job posts a coverage table to its summary. Download the Python version's
+coverage artifact within seven days and open `index.html` for line-level details.
+Python 3.12 also runs Ruff and strict mypy.
+
+### Directory updates
 
 To refresh the snapshot from a trusted, built TypeScript checkout, run
 `node scripts/export-directory.mjs ../ng-bank-account-validator` with Node.js 22+
