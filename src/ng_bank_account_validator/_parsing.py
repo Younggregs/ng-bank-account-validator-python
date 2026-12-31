@@ -74,7 +74,7 @@ def parse_card(
         CardBinData(
             bin=digits,
             bank=bank,
-            country_code=code,
+            country_code=code.upper(),
             country_name=country,
             brand=CardBrand.__members__.get(brand, CardBrand.UNKNOWN),
             card_type=CardType.__members__.get(funding, CardType.UNKNOWN),
