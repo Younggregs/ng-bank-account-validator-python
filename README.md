@@ -236,6 +236,28 @@ To refresh the snapshot from a trusted, built TypeScript checkout, run
 `node scripts/export-directory.mjs ../ng-bank-account-validator` with Node.js 22+
 and review the JSON diff and test counts. Python users need no Node.js installation.
 
+## Cross-language compatibility
+
+The pytest suite replays offline examples from the published TypeScript SDK
+2.0.0. It checks error codes, checksum candidates, searches, ranking and
+mocked Paystack and Flutterwave requests. Both Python clients must agree on
+the same typed results. Provider failure messages can vary, so the fixtures
+compare error codes. Optional fields absent in JavaScript map to Python `None`.
+
+To regenerate the fixtures from the repository root with Node.js 22 or newer,
+run the following commands and review the diff before committing.
+
+```sh
+ref=$(mktemp -d)
+npm install --prefix "$ref" --ignore-scripts --no-audit --no-fund ng-bank-account-validator@2.0.0
+node scripts/export-compatibility.mjs "$ref/node_modules/ng-bank-account-validator"
+git diff -- tests/fixtures/sdk.json
+uv run pytest tests/test_compatibility.py --no-cov
+```
+
+Only regeneration requires Node.js. The exporter uses synthetic data and
+intercepts provider requests locally.
+
 ## License
 
 MIT
