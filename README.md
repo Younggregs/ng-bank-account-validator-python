@@ -1,7 +1,7 @@
 # ng-bank-account-validator
 
-Python 3.10+ library for offline Nigerian NUBAN checksum checks. This development
-version supports check digit generation and validation. A matching checksum
+Python 3.10+ library for offline Nigerian bank searches, NUBAN checksums and
+Paystack account and card BIN lookups. A matching checksum
 cannot confirm that an account exists or identify its owner.
 
 ## Local installation
@@ -23,6 +23,35 @@ Provider routing codes can differ from these prefixes.
 Generation requires a nine-digit serial and a valid prefix. Malformed inputs
 raise `TypeError`. Validation accepts a ten-digit account number and returns
 `False` for malformed inputs or a mismatched digit.
+
+## Paystack lookups
+
+Keep your Paystack secret key on the server. Pass a mapped bank record or
+an explicit Paystack code as a string. Account resolution checks the input
+format and asks Paystack to resolve it. For an offline checksum check use
+`validate_checksum` separately.
+
+```python
+import os
+
+from ng_bank_account_validator import Nuban, PaymentProvider
+
+
+def lookup(account_number: str, bin_digits: str):
+    with Nuban(os.environ["PAYSTACK_SECRET_KEY"], PaymentProvider.PAYSTACK) as client:
+        account = client.validate_account(account_number, "011", timeout_ms=5000)
+        if not account.status:
+            raise RuntimeError(account.error_code.value)
+        card = client.resolve_card_bin(bin_digits)
+        if not card.status:
+            raise RuntimeError(card.error_code.value)
+        return account.data.account_name, card.data.bank
+```
+
+Pass exactly ten account digits and only the first six card digits as strings.
+Both methods return a typed success or failure. Check `status` before accessing
+`data` or `error_code`. Use the context manager above or call `close()` when done.
+The default timeout is ten seconds per HTTP operation.
 
 ## Offline directory
 
@@ -144,8 +173,7 @@ overall. A per-call override applies only to that request.
 
 Use mock transports for tests. Keep credentials on the server and avoid
 logging authorization headers, full URLs, payloads and responses. Account
-numbers can appear in query parameters. Public provider lookup methods
-are still in development.
+numbers can appear in query parameters. Online Flutterwave support is still in development.
 
 ## Development
 
