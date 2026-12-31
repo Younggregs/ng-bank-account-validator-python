@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "ng-bank-account-validator"
 version = "0.1.0.dev0"
-description = "Nigerian bank directory, NUBAN checksums and Paystack account and BIN lookups"
+description = "Nigerian bank directory, NUBAN checksums and Paystack and Flutterwave account and BIN lookups"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
