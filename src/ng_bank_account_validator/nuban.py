@@ -7,7 +7,7 @@ from types import TracebackType
 import httpx
 
 from . import _flutterwave, _paystack
-from ._http import HttpClient, RequestError
+from ._http import AsyncHttpClient, HttpClient, RequestError
 from .checksum import _digits, _is_nuban_code, validate_checksum
 from .directory import BANKS, WEIGHTED_BANKS
 from .enums import BankProperty, PaymentProvider, ProviderCodeStatus
@@ -39,50 +39,23 @@ def _valid_code(code: str | None) -> bool:
     return isinstance(code, str) and code.isascii() and code.isalnum()
 
 
-class Nuban:
-    """Use static methods offline or create a server-side provider client."""
-
-    def __init__(
-        self,
-        api_key: str,
-        provider: PaymentProvider,
-        *,
-        timeout_ms: int = 10_000,
-        transport: httpx.BaseTransport | None = None,
-    ) -> None:
+class _Lookups:
+    def __init__(self, provider: PaymentProvider) -> None:
         if provider is PaymentProvider.FLUTTERWAVE:
+            self._account_request = _flutterwave.account_request
+            self._card_request = _flutterwave.card_request
             self._account = _flutterwave.account
             self._card = _flutterwave.card
         else:
+            self._account_request = _paystack.account_request
+            self._card_request = _paystack.card_request
             self._account = _paystack.account
             self._card = _paystack.card
         self._provider = provider
-        self._http = HttpClient(
-            api_key, provider, timeout_ms=timeout_ms, transport=transport
-        )
 
-    def close(self) -> None:
-        self._http.close()
-
-    def __enter__(self) -> "Nuban":
-        return self
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None:
-        self.close()
-
-    def validate_account(
-        self,
-        account_number: str,
-        bank_code: str | Bank,
-        *,
-        timeout_ms: int | None = None,
-    ) -> AccountValidationResponse:
-        """Resolve ten digits with a provider code or mapped bank record."""
+    def _resolve_code(
+        self, account_number: str, bank_code: str | Bank
+    ) -> str | Failure:
         if not _digits(account_number, 10):
             return Failure("Expected ten account digits", Code.INVALID_ACCOUNT_NUMBER)
         if isinstance(bank_code, Bank) and _has_bank_fields(bank_code):
@@ -95,21 +68,7 @@ class Nuban:
             code = bank_code
         else:
             return Failure("Invalid provider bank code", Code.INVALID_BANK_CODE)
-        try:
-            return self._account(self._http, account_number, code, timeout_ms)
-        except RequestError as error:
-            return Failure(str(error), error.code)
-
-    def resolve_card_bin(
-        self, first_six_digits: str, *, timeout_ms: int | None = None
-    ) -> CardBinResponse:
-        """Resolve exactly six BIN digits."""
-        if not _digits(first_six_digits, 6):
-            return Failure("Expected six BIN digits", Code.INVALID_CARD_BIN)
-        try:
-            return self._card(self._http, first_six_digits, timeout_ms)
-        except RequestError as error:
-            return Failure(str(error), error.code)
+        return code
 
     @staticmethod
     def get_bank(value: str, property: BankProperty) -> Bank | None:
@@ -167,7 +126,7 @@ class Nuban:
         """Return non-historical banks with a mapped code in input order."""
         if provider is None:
             return []
-        return Nuban.search_banks(provider=provider, banks=banks)
+        return _Lookups.search_banks(provider=provider, banks=banks)
 
     @staticmethod
     def search_banks(
@@ -216,7 +175,7 @@ class Nuban:
                 continue
             codes: Sequence[str | None]
             if provider is not None:
-                code = Nuban.get_provider_bank_code(bank, provider)
+                code = _Lookups.get_provider_bank_code(bank, provider)
                 if not isinstance(code, str):
                     continue
                 codes = (code,)
@@ -268,3 +227,131 @@ class Nuban:
             (b for b in banks if isinstance(b, Bank) and _has_bank_fields(b)),
             key=sort_key,
         )
+
+
+class Nuban(_Lookups):
+    """Use static methods offline or create a server-side provider client."""
+
+    def __init__(
+        self,
+        api_key: str,
+        provider: PaymentProvider,
+        *,
+        timeout_ms: int = 10_000,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        super().__init__(provider)
+        self._http = HttpClient(
+            api_key, provider, timeout_ms=timeout_ms, transport=transport
+        )
+
+    def close(self) -> None:
+        self._http.close()
+
+    def __enter__(self) -> "Nuban":
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    def validate_account(
+        self,
+        account_number: str,
+        bank_code: str | Bank,
+        *,
+        timeout_ms: int | None = None,
+    ) -> AccountValidationResponse:
+        """Resolve ten digits with a provider code or mapped bank record."""
+        code = self._resolve_code(account_number, bank_code)
+        if isinstance(code, Failure):
+            return code
+        try:
+            response = self._http.request_json(
+                **self._account_request(account_number, code, timeout_ms)
+            )
+            return self._account(response, account_number)
+        except RequestError as error:
+            return Failure(str(error), error.code)
+
+    def resolve_card_bin(
+        self, first_six_digits: str, *, timeout_ms: int | None = None
+    ) -> CardBinResponse:
+        """Resolve exactly six BIN digits."""
+        if not _digits(first_six_digits, 6):
+            return Failure("Expected six BIN digits", Code.INVALID_CARD_BIN)
+        try:
+            response = self._http.request_json(
+                **self._card_request(first_six_digits, timeout_ms)
+            )
+            return self._card(response, first_six_digits)
+        except RequestError as error:
+            return Failure(str(error), error.code)
+
+
+class AsyncNuban(_Lookups):
+    """Use static methods offline or create a server-side provider client."""
+
+    def __init__(
+        self,
+        api_key: str,
+        provider: PaymentProvider,
+        *,
+        timeout_ms: int = 10_000,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        super().__init__(provider)
+        self._http = AsyncHttpClient(
+            api_key, provider, timeout_ms=timeout_ms, transport=transport
+        )
+
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
+    async def __aenter__(self) -> "AsyncNuban":
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        await self.aclose()
+
+    async def validate_account(
+        self,
+        account_number: str,
+        bank_code: str | Bank,
+        *,
+        timeout_ms: int | None = None,
+    ) -> AccountValidationResponse:
+        """Resolve ten digits with a provider code or mapped bank record."""
+        code = self._resolve_code(account_number, bank_code)
+        if isinstance(code, Failure):
+            return code
+        try:
+            response = await self._http.request_json(
+                **self._account_request(account_number, code, timeout_ms)
+            )
+            return self._account(response, account_number)
+        except RequestError as error:
+            return Failure(str(error), error.code)
+
+    async def resolve_card_bin(
+        self, first_six_digits: str, *, timeout_ms: int | None = None
+    ) -> CardBinResponse:
+        """Resolve exactly six BIN digits."""
+        if not _digits(first_six_digits, 6):
+            return Failure("Expected six BIN digits", Code.INVALID_CARD_BIN)
+        try:
+            response = await self._http.request_json(
+                **self._card_request(first_six_digits, timeout_ms)
+            )
+            return self._card(response, first_six_digits)
+        except RequestError as error:
+            return Failure(str(error), error.code)

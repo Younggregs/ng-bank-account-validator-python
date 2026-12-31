@@ -1,11 +1,25 @@
-"""Internal synchronous transport for provider adapters."""
+"""Internal transports for provider adapters."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from types import TracebackType
+from typing import TypedDict
 
 import httpx
 
 from .enums import PaymentProvider
 from .enums import ValidationErrorCode as Code
+
+
+class _Payload(TypedDict, total=False):
+    params: dict[str, str]
+    body: dict[str, str]
+
+
+class RequestOptions(_Payload):
+    path: str
+    timeout_ms: int | None
+
 
 _ORIGINS = {
     PaymentProvider.PAYSTACK: "https://api.paystack.co",
@@ -38,16 +52,35 @@ def _seconds(timeout_ms: int) -> float:
     return timeout_ms / 1000
 
 
-class HttpClient:
-    """Bind credentials to one provider and reuse its HTTP connection pool."""
+@contextmanager
+def _network_errors() -> Iterator[None]:
+    try:
+        yield
+    except httpx.TimeoutException:
+        raise RequestError(Code.REQUEST_TIMEOUT, "Request timed out") from None
+    except httpx.DecodingError:
+        raise RequestError(Code.INVALID_RESPONSE, "Invalid response encoding") from None
+    except httpx.RequestError:
+        raise RequestError(Code.NETWORK_ERROR, "Network request failed") from None
 
+
+def _decode(response: httpx.Response) -> dict[str, object]:
+    status = response.status_code
+    if not response.is_success:
+        fallback = Code.PROVIDER_UNAVAILABLE if status >= 500 else Code.PROVIDER_ERROR
+        raise RequestError(_STATUS_CODES.get(status, fallback), f"HTTP {status}")
+    try:
+        data = response.json()
+    except (ValueError, RecursionError):
+        raise RequestError(Code.INVALID_RESPONSE, "Invalid JSON response") from None
+    if not isinstance(data, dict):
+        raise RequestError(Code.INVALID_RESPONSE, "Expected a JSON object")
+    return data
+
+
+class _Provider:
     def __init__(
-        self,
-        api_key: str,
-        provider: PaymentProvider,
-        *,
-        timeout_ms: int = 10_000,
-        transport: httpx.BaseTransport | None = None,
+        self, api_key: str, provider: PaymentProvider, timeout_ms: int
     ) -> None:
         if (
             not isinstance(api_key, str)
@@ -59,6 +92,43 @@ class HttpClient:
             raise ValueError("Unsupported payment provider")
         self._origin = _ORIGINS[provider]
         self._timeout = _seconds(timeout_ms)
+
+    def _request(
+        self,
+        client: httpx.Client | httpx.AsyncClient,
+        path: str,
+        params: dict[str, str] | None,
+        body: dict[str, str] | None,
+        timeout_ms: int | None,
+    ) -> httpx.Request:
+        if not path.startswith("/") or path.startswith("//"):
+            raise RequestError(Code.INVALID_REQUEST_OPTIONS, "Expected a provider path")
+        try:
+            timeout = self._timeout if timeout_ms is None else _seconds(timeout_ms)
+        except ValueError as error:
+            raise RequestError(Code.INVALID_TIMEOUT, str(error)) from None
+
+        return client.build_request(
+            "GET" if body is None else "POST",
+            self._origin + path,
+            params=params,
+            json=body,
+            timeout=timeout,
+        )
+
+
+class HttpClient(_Provider):
+    """Bind credentials to one provider and reuse its HTTP connection pool."""
+
+    def __init__(
+        self,
+        api_key: str,
+        provider: PaymentProvider,
+        *,
+        timeout_ms: int = 10_000,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        super().__init__(api_key, provider, timeout_ms)
         self._client = httpx.Client(
             headers={"Authorization": f"Bearer {api_key}"},
             follow_redirects=False,
@@ -88,40 +158,45 @@ class HttpClient:
         timeout_ms: int | None = None,
     ) -> dict[str, object]:
         """Send a GET or JSON POST with a per-operation timeout in milliseconds."""
-        if not path.startswith("/") or path.startswith("//"):
-            raise RequestError(Code.INVALID_REQUEST_OPTIONS, "Expected a provider path")
-        try:
-            timeout = self._timeout if timeout_ms is None else _seconds(timeout_ms)
-        except ValueError as error:
-            raise RequestError(Code.INVALID_TIMEOUT, str(error)) from None
 
-        try:
-            response = self._client.request(
-                "GET" if body is None else "POST",
-                self._origin + path,
-                params=params,
-                json=body,
-                timeout=timeout,
-            )
-        except httpx.TimeoutException:
-            raise RequestError(Code.REQUEST_TIMEOUT, "Request timed out") from None
-        except httpx.DecodingError:
-            raise RequestError(
-                Code.INVALID_RESPONSE, "Invalid response encoding"
-            ) from None
-        except httpx.RequestError:
-            raise RequestError(Code.NETWORK_ERROR, "Network request failed") from None
+        request = self._request(self._client, path, params, body, timeout_ms)
+        with _network_errors():
+            response = self._client.send(request)
+        return _decode(response)
 
-        status = response.status_code
-        if not response.is_success:
-            fallback = (
-                Code.PROVIDER_UNAVAILABLE if status >= 500 else Code.PROVIDER_ERROR
-            )
-            raise RequestError(_STATUS_CODES.get(status, fallback), f"HTTP {status}")
-        try:
-            data = response.json()
-        except (ValueError, RecursionError):
-            raise RequestError(Code.INVALID_RESPONSE, "Invalid JSON response") from None
-        if not isinstance(data, dict):
-            raise RequestError(Code.INVALID_RESPONSE, "Expected a JSON object")
-        return data
+
+class AsyncHttpClient(_Provider):
+    """Bind credentials to one provider and reuse its HTTP connection pool."""
+
+    def __init__(
+        self,
+        api_key: str,
+        provider: PaymentProvider,
+        *,
+        timeout_ms: int = 10_000,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        super().__init__(api_key, provider, timeout_ms)
+        self._client = httpx.AsyncClient(
+            headers={"Authorization": f"Bearer {api_key}"},
+            follow_redirects=False,
+            transport=transport,
+        )
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+    async def request_json(
+        self,
+        path: str,
+        *,
+        params: dict[str, str] | None = None,
+        body: dict[str, str] | None = None,
+        timeout_ms: int | None = None,
+    ) -> dict[str, object]:
+        """Send a GET or JSON POST with a per-operation timeout in milliseconds."""
+
+        request = self._request(self._client, path, params, body, timeout_ms)
+        with _network_errors():
+            response = await self._client.send(request)
+        return _decode(response)

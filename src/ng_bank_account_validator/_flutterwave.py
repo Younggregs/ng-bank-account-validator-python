@@ -2,7 +2,7 @@
 
 import re
 
-from ._http import HttpClient
+from ._http import RequestOptions
 from ._parsing import clean, invalid, parse_account, parse_card, unpack
 from .responses import AccountData, CardBinData, Success
 
@@ -13,26 +13,30 @@ _PRODUCT = re.compile(
 )
 
 
-def account(
-    client: HttpClient, number: str, code: str, timeout_ms: int | None
-) -> Success[AccountData]:
+def account_request(number: str, code: str, timeout_ms: int | None) -> RequestOptions:
+    return RequestOptions(
+        path="/v3/accounts/resolve",
+        body={"account_number": number, "account_bank": code},
+        timeout_ms=timeout_ms,
+    )
+
+
+def account(response: dict[str, object], number: str) -> Success[AccountData]:
     message, data = unpack(
-        client.request_json(
-            "/v3/accounts/resolve",
-            body={"account_number": number, "account_bank": code},
-            timeout_ms=timeout_ms,
-        ),
+        response,
         success="success",
         failure="error",
     )
     return parse_account(message, data, number)
 
 
-def card(
-    client: HttpClient, digits: str, timeout_ms: int | None
-) -> Success[CardBinData]:
+def card_request(digits: str, timeout_ms: int | None) -> RequestOptions:
+    return RequestOptions(path=f"/v3/card-bins/{digits}", timeout_ms=timeout_ms)
+
+
+def card(response: dict[str, object], digits: str) -> Success[CardBinData]:
     message, data = unpack(
-        client.request_json(f"/v3/card-bins/{digits}", timeout_ms=timeout_ms),
+        response,
         success="success",
         failure="error",
     )
