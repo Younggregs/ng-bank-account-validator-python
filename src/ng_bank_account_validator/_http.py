@@ -108,13 +108,18 @@ class _Provider:
         except ValueError as error:
             raise RequestError(Code.INVALID_TIMEOUT, str(error)) from None
 
-        return client.build_request(
-            "GET" if body is None else "POST",
-            self._origin + path,
-            params=params,
-            json=body,
-            timeout=timeout,
-        )
+        try:
+            return client.build_request(
+                "GET" if body is None else "POST",
+                self._origin + path,
+                params=params,
+                json=body,
+                timeout=timeout,
+            )
+        except httpx.InvalidURL:
+            raise RequestError(
+                Code.INVALID_REQUEST_OPTIONS, "Invalid provider request URL"
+            ) from None
 
 
 class HttpClient(_Provider):

@@ -10,14 +10,14 @@ T = TypeVar("T")
 
 @dataclass(frozen=True, slots=True)
 class AccountData:
-    account_number: str
-    account_name: str
+    account_number: str = field(repr=False)
+    account_name: str = field(repr=False)
     bank_code: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class CardBinData:
-    bin: str
+    bin: str = field(repr=False)
     bank: str
     country_code: str
     country_name: str
@@ -28,14 +28,14 @@ class CardBinData:
 
 @dataclass(frozen=True, slots=True)
 class Success(Generic[T]):
-    message: str
-    data: T
+    message: str = field(repr=False)
+    data: T = field(repr=False)
     status: Literal[True] = field(default=True, init=False)
 
 
 @dataclass(frozen=True, slots=True)
 class Failure:
-    message: str
+    message: str = field(repr=False)
     error_code: ValidationErrorCode
     status: Literal[False] = field(default=False, init=False)
 

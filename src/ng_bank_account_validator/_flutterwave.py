@@ -64,7 +64,7 @@ def card(response: dict[str, object], digits: str) -> Success[CardBinData]:
         digits,
         bank=bank,
         country=country,
-        code=code.upper(),
+        code=code,
         brand=brand,
         funding=funding,
     )

@@ -35,7 +35,7 @@ def card(response: dict[str, object], digits: str) -> Success[CardBinData]:
     )
     bank = clean(data.get("bank"))
     country = clean(data.get("country_name"))
-    code = clean(data.get("country_code")).upper()
+    code = clean(data.get("country_code"))
     brand = clean(data.get("brand")).upper().replace(" ", "")
     funding = clean(data.get("card_type")).upper()
     return parse_card(

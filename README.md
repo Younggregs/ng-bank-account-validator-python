@@ -208,6 +208,21 @@ A missing provider key means the mapping is unverified. Use an explicit
 `None` for confirmed lack of support. Records and their provider mappings
 are read-only. Use `dataclasses.replace` to create a modified copy.
 
+## Protecting lookup data
+
+Keep API keys in server-side configuration. Never log client objects, request
+headers, complete URLs, bodies or provider responses. Paystack account numbers
+appear in the query string, Flutterwave account numbers appear in the POST
+body and BINs appear in URL paths. Review HTTPX logging and tracing settings
+before enabling request logs.
+
+Default result displays omit provider messages and success payloads. Account
+names, account numbers and BINs are also hidden in the corresponding data
+objects' default representations. This does not redact direct field access,
+`dataclasses.asdict()` or other serialization. Log the provider and
+`error_code` for failures. Treat provider messages as untrusted text and
+return only the fields your caller needs.
+
 ## Provider transport for contributors
 
 Each HTTPX client binds its key to its provider's HTTPS
@@ -215,9 +230,7 @@ host and disables redirects. Its default timeout is 10,000 milliseconds per
 operation (connect, read, write or pool wait). A request may take longer
 overall. A per-call override applies only to that request.
 
-Use mock transports for tests. Keep credentials on the server and avoid
-logging authorization headers, full URLs, payloads and responses. Account
-numbers can appear in query parameters.
+Use mock transports and synthetic data for tests.
 
 ## Development
 
