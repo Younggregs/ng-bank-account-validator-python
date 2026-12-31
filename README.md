@@ -335,7 +335,7 @@ for local checks, package verification, directory updates and compatibility fixt
 
 ## Author
 
-Retzam Danladi
+[Retzam Danladi](https://github.com/Younggregs)
 
 ## License
 
