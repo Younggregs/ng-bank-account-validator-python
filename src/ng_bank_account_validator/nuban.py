@@ -1,12 +1,19 @@
-"""Offline bank directory lookups."""
+"""Offline directory and provider lookups."""
 
 from collections.abc import Mapping, Sequence
 from math import isfinite
+from types import TracebackType
 
+import httpx
+
+from . import _paystack
+from ._http import HttpClient, RequestError
 from .checksum import _digits, _is_nuban_code, validate_checksum
 from .directory import BANKS, WEIGHTED_BANKS
 from .enums import BankProperty, PaymentProvider, ProviderCodeStatus
+from .enums import ValidationErrorCode as Code
 from .models import Bank
+from .responses import AccountValidationResponse, CardBinResponse, Failure
 
 
 def _has_bank_fields(bank: Bank) -> bool:
@@ -33,7 +40,72 @@ def _valid_code(code: str | None) -> bool:
 
 
 class Nuban:
-    """Look up banks and check NUBAN compatibility without provider credentials."""
+    """Use static methods offline or create a server-side Paystack client."""
+
+    def __init__(
+        self,
+        api_key: str,
+        provider: PaymentProvider,
+        *,
+        timeout_ms: int = 10_000,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        if provider is not PaymentProvider.PAYSTACK:
+            raise ValueError("Only Paystack is currently supported for online lookups")
+        self._provider = provider
+        self._http = HttpClient(
+            api_key, provider, timeout_ms=timeout_ms, transport=transport
+        )
+
+    def close(self) -> None:
+        self._http.close()
+
+    def __enter__(self) -> "Nuban":
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    def validate_account(
+        self,
+        account_number: str,
+        bank_code: str | Bank,
+        *,
+        timeout_ms: int | None = None,
+    ) -> AccountValidationResponse:
+        """Resolve ten digits with a provider code or mapped bank record."""
+        if not _digits(account_number, 10):
+            return Failure("Expected ten account digits", Code.INVALID_ACCOUNT_NUMBER)
+        if isinstance(bank_code, Bank) and _has_bank_fields(bank_code):
+            code = self.get_provider_bank_code(bank_code, self._provider)
+            if code is None:
+                return Failure("Bank unsupported by provider", Code.BANK_NOT_SUPPORTED)
+            if code is ProviderCodeStatus.UNVERIFIED:
+                return Failure("No verified bank code", Code.BANK_CODE_UNAVAILABLE)
+        elif isinstance(bank_code, str) and _valid_code(bank_code):
+            code = bank_code
+        else:
+            return Failure("Invalid provider bank code", Code.INVALID_BANK_CODE)
+        try:
+            return _paystack.account(self._http, account_number, code, timeout_ms)
+        except RequestError as error:
+            return Failure(str(error), error.code)
+
+    def resolve_card_bin(
+        self, first_six_digits: str, *, timeout_ms: int | None = None
+    ) -> CardBinResponse:
+        """Resolve exactly six BIN digits."""
+        if not _digits(first_six_digits, 6):
+            return Failure("Expected six BIN digits", Code.INVALID_CARD_BIN)
+        try:
+            return _paystack.card(self._http, first_six_digits, timeout_ms)
+        except RequestError as error:
+            return Failure(str(error), error.code)
 
     @staticmethod
     def get_bank(value: str, property: BankProperty) -> Bank | None:
