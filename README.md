@@ -135,6 +135,18 @@ A missing provider key means the mapping is unverified. Use an explicit
 `None` for confirmed lack of support. Records and their provider mappings
 are read-only. Use `dataclasses.replace` to create a modified copy.
 
+## Provider transport for contributors
+
+The internal synchronous HTTPX client binds each key to its provider's HTTPS
+host and disables redirects. Its default timeout is 10,000 milliseconds per
+operation (connect, read, write or pool wait). A request may take longer
+overall. A per-call override applies only to that request.
+
+Use mock transports for tests. Keep credentials on the server and avoid
+logging authorization headers, full URLs, payloads and responses. Account
+numbers can appear in query parameters. Public provider lookup methods
+are still in development.
+
 ## Development
 
 With uv installed, run the following from the project root.
