@@ -10,6 +10,7 @@ from .enums import (
     ValidationErrorCode,
 )
 from .models import Bank
+from .nuban import Nuban
 
 __all__ = [
     "BANKS",
@@ -18,6 +19,7 @@ __all__ = [
     "BankProperty",
     "CardBrand",
     "CardType",
+    "Nuban",
     "PaymentProvider",
     "ValidationErrorCode",
     "generate_check_digit",
