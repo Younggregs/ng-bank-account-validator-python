@@ -24,6 +24,25 @@ Generation requires a nine-digit serial and a valid prefix. Malformed inputs
 raise `TypeError`. Validation accepts a ten-digit account number and returns
 `False` for malformed inputs or a mismatched digit.
 
+## Offline directory
+
+The package includes 554 entries and a 31-bank weighted subset from the
+[TypeScript v2.0.0 directory audit](https://github.com/Younggregs/ng-bank-account-validator/blob/6252ce4/BANKS.md).
+Both lists are immutable tuples. Match records by slug because IDs and
+display names can differ between lists.
+
+```python
+from ng_bank_account_validator import BANKS, WEIGHTED_BANKS, PaymentProvider
+
+kuda = next(bank for bank in BANKS if bank.slug == "kuda_microfinance_bank")
+assert kuda.provider_codes[PaymentProvider.PAYSTACK] == "50211"
+assert kuda.provider_codes[PaymentProvider.FLUTTERWAVE] == "090267"
+```
+
+The snapshot includes historical institutions. Check `historical_reason`
+and verify current availability with the provider before routing payments.
+Only 32 records have documented checksum prefixes.
+
 ## Bank records
 
 Use `Bank` to describe a custom directory entry. Keep the directory identifier,
@@ -60,6 +79,10 @@ uv run mypy src tests
 uv run pytest
 uv build
 ```
+
+To refresh the snapshot from a trusted, built TypeScript checkout, run
+`node scripts/export-directory.mjs ../ng-bank-account-validator` with Node.js 22+
+and review the JSON diff and test counts. Python users need no Node.js installation.
 
 ## License
 
