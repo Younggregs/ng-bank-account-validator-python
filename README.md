@@ -74,6 +74,29 @@ Both methods return a typed success or failure. Check `status` before accessing
 `data` or `error_code`. Use the context manager above or call `close()` when done.
 The default timeout is ten seconds per HTTP operation.
 
+## Asynchronous lookups
+
+Use `AsyncNuban` with Paystack or Flutterwave inside an async application.
+The lookup methods return the same typed results as the synchronous client.
+
+```python
+import os
+
+from ng_bank_account_validator import AsyncNuban, PaymentProvider
+
+
+async def resolve_account(account_number: str):
+    key = os.environ["PAYSTACK_SECRET_KEY"]
+    async with AsyncNuban(key, PaymentProvider.PAYSTACK) as client:
+        return await client.validate_account(account_number, "011", timeout_ms=5000)
+```
+
+Use `await client.resolve_card_bin(bin_digits)` for card lookups. Concurrent
+tasks on the same event loop can share a client. In a web application, create
+one client per provider and credential at startup and call `await client.aclose()`
+at shutdown. Task cancellation propagates to the caller. Offline methods
+remain synchronous.
+
 ## Offline directory
 
 The package includes 554 entries and a 31-bank weighted subset from the
@@ -187,7 +210,7 @@ are read-only. Use `dataclasses.replace` to create a modified copy.
 
 ## Provider transport for contributors
 
-The internal synchronous HTTPX client binds each key to its provider's HTTPS
+Each HTTPX client binds its key to its provider's HTTPS
 host and disables redirects. Its default timeout is 10,000 milliseconds per
 operation (connect, read, write or pool wait). A request may take longer
 overall. A per-call override applies only to that request.

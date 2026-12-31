@@ -1,31 +1,35 @@
-from ._http import HttpClient
+from ._http import RequestOptions
 from ._parsing import clean, parse_account, parse_card, unpack
 from .responses import AccountData, CardBinData, Success
 
 
-def account(
-    client: HttpClient, number: str, code: str, timeout_ms: int | None
-) -> Success[AccountData]:
+def account_request(number: str, code: str, timeout_ms: int | None) -> RequestOptions:
+    return RequestOptions(
+        path="/bank/resolve",
+        params={"account_number": number, "bank_code": code},
+        timeout_ms=timeout_ms,
+    )
+
+
+def account(response: dict[str, object], number: str) -> Success[AccountData]:
     message, data = unpack(
-        client.request_json(
-            "/bank/resolve",
-            params={"account_number": number, "bank_code": code},
-            timeout_ms=timeout_ms,
-        ),
+        response,
         success=True,
         failure=False,
     )
     return parse_account(message, data, number)
 
 
-def card(
-    client: HttpClient, digits: str, timeout_ms: int | None
-) -> Success[CardBinData]:
+def card_request(digits: str, timeout_ms: int | None) -> RequestOptions:
+    return RequestOptions(
+        path=f"/decision/bin/{digits}",
+        timeout_ms=timeout_ms,
+    )
+
+
+def card(response: dict[str, object], digits: str) -> Success[CardBinData]:
     message, data = unpack(
-        client.request_json(
-            f"/decision/bin/{digits}",
-            timeout_ms=timeout_ms,
-        ),
+        response,
         success=True,
         failure=False,
     )

@@ -11,7 +11,7 @@ from .enums import (
     ValidationErrorCode,
 )
 from .models import Bank
-from .nuban import Nuban
+from .nuban import AsyncNuban, Nuban
 from .responses import (
     AccountData,
     AccountValidationResponse,
@@ -34,6 +34,7 @@ __all__ = [
     "BankProperty",
     "CardBrand",
     "CardType",
+    "AsyncNuban",
     "Nuban",
     "PaymentProvider",
     "ProviderCodeStatus",
