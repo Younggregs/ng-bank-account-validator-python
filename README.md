@@ -65,6 +65,28 @@ skips historical records and banks without a valid checksum prefix.
 Malformed account numbers return an empty list. Multiple banks can match
 the same number, so ask the user to confirm the bank.
 
+## Search and rank banks
+
+```python
+from ng_bank_account_validator import Nuban, PaymentProvider
+
+matches = Nuban.search_banks("GT Bank", provider=PaymentProvider.PAYSTACK, limit=5)
+with_prefixes = Nuban.search_banks(has_nuban_code=True)
+ranked = Nuban.rank_banks(with_prefixes, weights_by_slug={"first_bank_of_nigeria": 12})
+assert ranked[0].slug == "first_bank_of_nigeria"
+```
+
+Search ignores case, spacing and punctuation in names, slugs and aliases.
+Codes require an exact match ignoring case. A provider filter restricts results
+to mapped banks and code matches to that provider. Exact results precede
+partial names. Omit the query to filter only, or pass a custom sequence with
+`banks=`. Historical records are hidden unless `include_historical=True`.
+
+Ranking returns a new list with higher weights first and historical records
+last. Ties keep their input order. A valid slug override takes priority over
+the record weight, then the bundled shortlist weight. Missing weights default
+to zero. Use finite nonnegative weights, including zero to reset a preference.
+
 ## Bank records
 
 Use `Bank` to describe a custom directory entry. Keep the directory identifier,

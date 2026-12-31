@@ -12,11 +12,15 @@ def _digits(value: object, length: int) -> bool:
     )
 
 
+def _is_nuban_code(value: str | None) -> bool:
+    return value is not None and _digits(value, 6) and value.startswith(("000", "9"))
+
+
 def generate_check_digit(serial: str, nuban_code: str) -> int:
     """Return the check digit for a nine-digit serial and six-digit prefix."""
     if not _digits(serial, 9):
         raise TypeError("Expected a nine-digit NUBAN serial string")
-    if not _digits(nuban_code, 6) or not nuban_code.startswith(("000", "9")):
+    if not _is_nuban_code(nuban_code):
         raise TypeError("Expected a six-digit NUBAN prefix starting with 000 or 9")
     total = sum(
         int(digit) * weight
