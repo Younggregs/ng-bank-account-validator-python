@@ -1,0 +1,680 @@
+{
+  "version": "2.0.0",
+  "errors": [
+    "INVALID_ACCOUNT_NUMBER",
+    "BANK_NOT_SUPPORTED",
+    "BANK_CODE_UNAVAILABLE",
+    "INVALID_BANK_CODE",
+    "INVALID_CARD_BIN",
+    "INVALID_REQUEST_OPTIONS",
+    "INVALID_TIMEOUT",
+    "UNSUPPORTED_PROVIDER",
+    "REQUEST_CANCELLED",
+    "REQUEST_TIMEOUT",
+    "NETWORK_ERROR",
+    "AUTHENTICATION_FAILED",
+    "PERMISSION_DENIED",
+    "RATE_LIMITED",
+    "PROVIDER_UNAVAILABLE",
+    "PROVIDER_ERROR",
+    "INVALID_RESPONSE",
+    "UNKNOWN_ERROR"
+  ],
+  "checksums": [
+    {
+      "serial": "000001457",
+      "prefix": "000044",
+      "digit": 9,
+      "ids": [
+        9,
+        185,
+        523
+      ]
+    },
+    {
+      "serial": "000001584",
+      "prefix": "000063",
+      "digit": 3,
+      "ids": [
+        462
+      ]
+    },
+    {
+      "serial": "000001711",
+      "prefix": "000023",
+      "digit": 3,
+      "ids": [
+        107,
+        469,
+        476,
+        481
+      ]
+    },
+    {
+      "serial": "000001838",
+      "prefix": "000050",
+      "digit": 3,
+      "ids": [
+        142,
+        186,
+        406,
+        491
+      ]
+    },
+    {
+      "serial": "000001965",
+      "prefix": "000084",
+      "digit": 5,
+      "ids": [
+        300,
+        313,
+        423,
+        524
+      ]
+    },
+    {
+      "serial": "000002092",
+      "prefix": "000070",
+      "digit": 6,
+      "ids": [
+        179,
+        225
+      ]
+    },
+    {
+      "serial": "000002219",
+      "prefix": "000011",
+      "digit": 4,
+      "ids": [
+        9,
+        185,
+        523
+      ]
+    },
+    {
+      "serial": "000002346",
+      "prefix": "000214",
+      "digit": 4,
+      "ids": [
+        142,
+        186,
+        406,
+        491
+      ]
+    },
+    {
+      "serial": "000002473",
+      "prefix": "000103",
+      "digit": 2,
+      "ids": [
+        213,
+        285,
+        294
+      ]
+    },
+    {
+      "serial": "000002600",
+      "prefix": "000058",
+      "digit": 7,
+      "ids": [
+        179,
+        225
+      ]
+    },
+    {
+      "serial": "000002727",
+      "prefix": "000030",
+      "digit": 7,
+      "ids": [
+        462
+      ]
+    },
+    {
+      "serial": "000002854",
+      "prefix": "000301",
+      "digit": 1,
+      "ids": [
+        213,
+        285,
+        294
+      ]
+    },
+    {
+      "serial": "000002981",
+      "prefix": "000082",
+      "digit": 6,
+      "ids": [
+        213,
+        285,
+        294
+      ]
+    },
+    {
+      "serial": "000003108",
+      "prefix": "950211",
+      "digit": 6,
+      "ids": [
+        300,
+        313,
+        423,
+        524
+      ]
+    },
+    {
+      "serial": "000003235",
+      "prefix": "000303",
+      "digit": 1,
+      "ids": [
+        300,
+        313,
+        423,
+        524
+      ]
+    },
+    {
+      "serial": "000003362",
+      "prefix": "000107",
+      "digit": 0,
+      "ids": [
+        388
+      ]
+    },
+    {
+      "serial": "000003489",
+      "prefix": "000104",
+      "digit": 1,
+      "ids": [
+        142,
+        186,
+        406,
+        491
+      ]
+    },
+    {
+      "serial": "000003616",
+      "prefix": "000076",
+      "digit": 1,
+      "ids": [
+        420,
+        522
+      ]
+    },
+    {
+      "serial": "000003743",
+      "prefix": "000105",
+      "digit": 5,
+      "ids": [
+        300,
+        313,
+        423,
+        524
+      ]
+    },
+    {
+      "serial": "000003870",
+      "prefix": "000101",
+      "digit": 2,
+      "ids": [
+        425,
+        470,
+        540,
+        551
+      ]
+    },
+    {
+      "serial": "000003997",
+      "prefix": "000106",
+      "digit": 9,
+      "ids": [
+        462
+      ]
+    },
+    {
+      "serial": "000004124",
+      "prefix": "000221",
+      "digit": 6,
+      "ids": [
+        107,
+        469,
+        476,
+        481
+      ]
+    },
+    {
+      "serial": "000004251",
+      "prefix": "000068",
+      "digit": 8,
+      "ids": [
+        425,
+        470,
+        540,
+        551
+      ]
+    },
+    {
+      "serial": "000004378",
+      "prefix": "000232",
+      "digit": 3,
+      "ids": [
+        107,
+        469,
+        476,
+        481
+      ]
+    },
+    {
+      "serial": "000004505",
+      "prefix": "000100",
+      "digit": 5,
+      "ids": [
+        107,
+        469,
+        476,
+        481
+      ]
+    },
+    {
+      "serial": "000004632",
+      "prefix": "000302",
+      "digit": 8,
+      "ids": [
+        142,
+        186,
+        406,
+        491
+      ]
+    },
+    {
+      "serial": "000004759",
+      "prefix": "000102",
+      "digit": 6,
+      "ids": [
+        179,
+        225
+      ]
+    },
+    {
+      "serial": "000004886",
+      "prefix": "000032",
+      "digit": 3,
+      "ids": [
+        420,
+        522
+      ]
+    },
+    {
+      "serial": "000005013",
+      "prefix": "000033",
+      "digit": 9,
+      "ids": [
+        9,
+        185,
+        523
+      ]
+    },
+    {
+      "serial": "000005140",
+      "prefix": "000215",
+      "digit": 6,
+      "ids": [
+        300,
+        313,
+        423,
+        524
+      ]
+    },
+    {
+      "serial": "000005267",
+      "prefix": "000035",
+      "digit": 0,
+      "ids": [
+        425,
+        470,
+        540,
+        551
+      ]
+    },
+    {
+      "serial": "000005394",
+      "prefix": "000057",
+      "digit": 5,
+      "ids": [
+        425,
+        470,
+        540,
+        551
+      ]
+    }
+  ],
+  "searches": [
+    {
+      "query": "GT Bank",
+      "options": {},
+      "ids": [
+        225
+      ]
+    },
+    {
+      "query": "kuda_mfb",
+      "options": {},
+      "ids": [
+        300
+      ]
+    },
+    {
+      "query": "access",
+      "options": {
+        "limit": 5
+      },
+      "ids": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "query": "090267",
+      "options": {
+        "provider": "PAYSTACK"
+      },
+      "ids": []
+    },
+    {
+      "query": "090267",
+      "options": {
+        "provider": "FLUTTERWAVE"
+      },
+      "ids": [
+        300
+      ]
+    },
+    {
+      "query": "diamond",
+      "options": {
+        "includeHistorical": true
+      },
+      "ids": [
+        12
+      ]
+    },
+    {
+      "query": "",
+      "options": {
+        "hasNubanCode": true
+      },
+      "ids": [
+        9,
+        107,
+        142,
+        179,
+        185,
+        186,
+        213,
+        225,
+        285,
+        294,
+        300,
+        313,
+        388,
+        406,
+        420,
+        423,
+        425,
+        462,
+        469,
+        470,
+        476,
+        481,
+        491,
+        522,
+        523,
+        524,
+        540,
+        551
+      ]
+    }
+  ],
+  "weights": {
+    "first_bank_of_nigeria": 12,
+    "access_bank": 0
+  },
+  "ranking": [
+    185,
+    523,
+    9
+  ],
+  "lookups": [
+    {
+      "provider": "PAYSTACK",
+      "method": "account",
+      "payload": {
+        "status": true,
+        "message": "Example",
+        "data": {
+          "account_name": "Example",
+          "account_number": "0000014579"
+        }
+      },
+      "http": 200,
+      "request": {
+        "method": "GET",
+        "url": "https://api.paystack.co/bank/resolve",
+        "params": {
+          "account_number": "0000014579",
+          "bank_code": "50211"
+        },
+        "body": null
+      },
+      "expected": {
+        "account_name": "Example",
+        "account_number": "0000014579"
+      }
+    },
+    {
+      "provider": "PAYSTACK",
+      "method": "card",
+      "payload": {
+        "status": true,
+        "message": "Example",
+        "data": {
+          "bin": "001234",
+          "country_name": "Nigeria",
+          "country_code": "ng",
+          "bank": "Example",
+          "brand": "Master Card",
+          "card_type": "Debit"
+        }
+      },
+      "http": 200,
+      "request": {
+        "method": "GET",
+        "url": "https://api.paystack.co/decision/bin/001234",
+        "params": {},
+        "body": null
+      },
+      "expected": {
+        "bank": "Example",
+        "country_code": "NG",
+        "country_name": "Nigeria",
+        "brand": "MASTERCARD",
+        "card_type": "DEBIT",
+        "bin": "001234"
+      }
+    },
+    {
+      "provider": "PAYSTACK",
+      "method": "account",
+      "payload": {
+        "status": true,
+        "message": "Example",
+        "data": {
+          "account_name": "Example",
+          "account_number": "0000000000"
+        }
+      },
+      "http": 200,
+      "request": {
+        "method": "GET",
+        "url": "https://api.paystack.co/bank/resolve",
+        "params": {
+          "account_number": "0000014579",
+          "bank_code": "50211"
+        },
+        "body": null
+      },
+      "expected": "INVALID_RESPONSE"
+    },
+    {
+      "provider": "PAYSTACK",
+      "method": "card",
+      "payload": {
+        "status": false,
+        "message": "Example",
+        "data": null
+      },
+      "http": 200,
+      "request": {
+        "method": "GET",
+        "url": "https://api.paystack.co/decision/bin/001234",
+        "params": {},
+        "body": null
+      },
+      "expected": "PROVIDER_ERROR"
+    },
+    {
+      "provider": "PAYSTACK",
+      "method": "account",
+      "payload": {
+        "status": true,
+        "message": "Example",
+        "data": null
+      },
+      "http": 429,
+      "request": {
+        "method": "GET",
+        "url": "https://api.paystack.co/bank/resolve",
+        "params": {
+          "account_number": "0000014579",
+          "bank_code": "50211"
+        },
+        "body": null
+      },
+      "expected": "RATE_LIMITED"
+    },
+    {
+      "provider": "FLUTTERWAVE",
+      "method": "account",
+      "payload": {
+        "status": "success",
+        "message": "Example",
+        "data": {
+          "account_name": "Example",
+          "account_number": "0000014579"
+        }
+      },
+      "http": 200,
+      "request": {
+        "method": "POST",
+        "url": "https://api.flutterwave.com/v3/accounts/resolve",
+        "params": {},
+        "body": {
+          "account_number": "0000014579",
+          "account_bank": "090267"
+        }
+      },
+      "expected": {
+        "account_name": "Example",
+        "account_number": "0000014579"
+      }
+    },
+    {
+      "provider": "FLUTTERWAVE",
+      "method": "card",
+      "payload": {
+        "status": "success",
+        "message": "Example",
+        "data": {
+          "bin": "001234",
+          "issuing_country": "Nigeria NG",
+          "issuer_info": "Example DEBITCLASSIC",
+          "card_type": "Master Card"
+        }
+      },
+      "http": 200,
+      "request": {
+        "method": "GET",
+        "url": "https://api.flutterwave.com/v3/card-bins/001234",
+        "params": {},
+        "body": null
+      },
+      "expected": {
+        "country_code": "NG",
+        "country_name": "Nigeria",
+        "bank": "Example",
+        "brand": "MASTERCARD",
+        "card_type": "DEBIT",
+        "bin": "001234"
+      }
+    },
+    {
+      "provider": "FLUTTERWAVE",
+      "method": "account",
+      "payload": {
+        "status": "success",
+        "message": "Example",
+        "data": {
+          "account_name": "Example",
+          "account_number": "0000000000"
+        }
+      },
+      "http": 200,
+      "request": {
+        "method": "POST",
+        "url": "https://api.flutterwave.com/v3/accounts/resolve",
+        "params": {},
+        "body": {
+          "account_number": "0000014579",
+          "account_bank": "090267"
+        }
+      },
+      "expected": "INVALID_RESPONSE"
+    },
+    {
+      "provider": "FLUTTERWAVE",
+      "method": "card",
+      "payload": {
+        "status": "error",
+        "message": "Example",
+        "data": null
+      },
+      "http": 200,
+      "request": {
+        "method": "GET",
+        "url": "https://api.flutterwave.com/v3/card-bins/001234",
+        "params": {},
+        "body": null
+      },
+      "expected": "PROVIDER_ERROR"
+    },
+    {
+      "provider": "FLUTTERWAVE",
+      "method": "account",
+      "payload": {
+        "status": "success",
+        "message": "Example",
+        "data": null
+      },
+      "http": 429,
+      "request": {
+        "method": "POST",
+        "url": "https://api.flutterwave.com/v3/accounts/resolve",
+        "params": {},
+        "body": {
+          "account_number": "0000014579",
+          "account_bank": "090267"
+        }
+      },
+      "expected": "RATE_LIMITED"
+    }
+  ]
+}
