@@ -5,7 +5,7 @@ from math import isfinite
 
 from .checksum import _digits, _is_nuban_code, validate_checksum
 from .directory import BANKS, WEIGHTED_BANKS
-from .enums import BankProperty, PaymentProvider
+from .enums import BankProperty, PaymentProvider, ProviderCodeStatus
 from .models import Bank
 
 
@@ -68,6 +68,32 @@ class Nuban:
         ]
 
     @staticmethod
+    def get_provider_bank_code(
+        bank: Bank, provider: PaymentProvider
+    ) -> str | None | ProviderCodeStatus:
+        """Return a mapped code, None for unsupported, or UNVERIFIED if unknown."""
+        if (
+            not isinstance(bank, Bank)
+            or not _has_bank_fields(bank)
+            or provider not in tuple(PaymentProvider)
+            or provider not in bank.provider_codes
+        ):
+            return ProviderCodeStatus.UNVERIFIED
+        code = bank.provider_codes[provider]
+        if code is None or _valid_code(code):
+            return code
+        return ProviderCodeStatus.UNVERIFIED
+
+    @staticmethod
+    def get_provider_banks(
+        provider: PaymentProvider, banks: Sequence[Bank] = BANKS
+    ) -> list[Bank]:
+        """Return non-historical banks with a mapped code in input order."""
+        if provider is None:
+            return []
+        return Nuban.search_banks(provider=provider, banks=banks)
+
+    @staticmethod
     def search_banks(
         query: str = "",
         *,
@@ -114,8 +140,8 @@ class Nuban:
                 continue
             codes: Sequence[str | None]
             if provider is not None:
-                code = bank.provider_codes.get(provider)
-                if not _valid_code(code):
+                code = Nuban.get_provider_bank_code(bank, provider)
+                if not isinstance(code, str):
                     continue
                 codes = (code,)
             else:

@@ -14,6 +14,15 @@ class PaymentProvider(str, Enum):
     FLUTTERWAVE = "FLUTTERWAVE"
 
 
+class ProviderCodeStatus(Enum):
+    """A missing or invalid mapping, distinct from explicit lack of support."""
+
+    UNVERIFIED = "UNVERIFIED"
+
+    def __bool__(self) -> bool:
+        return False
+
+
 class CardType(str, Enum):
     DEBIT = "DEBIT"
     CREDIT = "CREDIT"

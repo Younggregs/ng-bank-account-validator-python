@@ -7,6 +7,7 @@ from .enums import (
     CardBrand,
     CardType,
     PaymentProvider,
+    ProviderCodeStatus,
     ValidationErrorCode,
 )
 from .models import Bank
@@ -21,6 +22,7 @@ __all__ = [
     "CardType",
     "Nuban",
     "PaymentProvider",
+    "ProviderCodeStatus",
     "ValidationErrorCode",
     "generate_check_digit",
     "validate_checksum",

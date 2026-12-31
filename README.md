@@ -65,6 +65,30 @@ skips historical records and banks without a valid checksum prefix.
 Malformed account numbers return an empty list. Multiple banks can match
 the same number, so ask the user to confirm the bank.
 
+## Resolve provider codes offline
+
+```python
+from ng_bank_account_validator import BankProperty, Nuban, PaymentProvider
+
+kuda = Nuban.get_bank("kuda_microfinance_bank", BankProperty.SLUG)
+assert kuda is not None
+assert Nuban.get_provider_bank_code(kuda, PaymentProvider.PAYSTACK) == "50211"
+assert Nuban.get_provider_bank_code(kuda, PaymentProvider.FLUTTERWAVE) == "090267"
+
+choices = Nuban.get_provider_banks(PaymentProvider.PAYSTACK)
+assert kuda in choices
+```
+
+Only a string result is a usable provider code. The lookup preserves case and
+leading zeros. It returns `None` for an explicitly unsupported bank and
+`ProviderCodeStatus.UNVERIFIED` for a missing or malformed mapping. Both
+evaluate to false. The lookup never substitutes a directory code, legacy code
+or NUBAN prefix.
+
+Direct lookups can retrieve historical mappings. For a picker, use
+`get_provider_banks(provider, banks)` to exclude historical and unmapped
+entries while preserving input order. Omit `banks` to use the full snapshot.
+
 ## Search and rank banks
 
 ```python
