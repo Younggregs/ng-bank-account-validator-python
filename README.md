@@ -1,7 +1,7 @@
 # ng-bank-account-validator
 
 Python 3.10+ library for offline Nigerian bank searches, NUBAN checksums and
-Paystack account and card BIN lookups. A matching checksum
+Paystack and Flutterwave account and card BIN lookups. A matching checksum
 cannot confirm that an account exists or identify its owner.
 
 ## Local installation
@@ -24,11 +24,11 @@ Generation requires a nine-digit serial and a valid prefix. Malformed inputs
 raise `TypeError`. Validation accepts a ten-digit account number and returns
 `False` for malformed inputs or a mismatched digit.
 
-## Paystack lookups
+## Paystack and Flutterwave lookups
 
-Keep your Paystack secret key on the server. Pass a mapped bank record or
-an explicit Paystack code as a string. Account resolution checks the input
-format and asks Paystack to resolve it. For an offline checksum check use
+Keep your provider secret key on the server. Pass a mapped bank record or
+an explicit provider code as a string. Account resolution checks the input
+format and asks the selected provider to resolve it. For an offline checksum check use
 `validate_checksum` separately.
 
 ```python
@@ -47,6 +47,27 @@ def lookup(account_number: str, bin_digits: str):
             raise RuntimeError(card.error_code.value)
         return account.data.account_name, card.data.bank
 ```
+
+For Flutterwave v3, use its secret key and provider enum. Passing a bank
+record selects the matching provider code automatically.
+
+```python
+import os
+
+from ng_bank_account_validator import BankProperty, Nuban, PaymentProvider
+
+
+def resolve_kuda(account_number: str):
+    bank = Nuban.get_bank("kuda_microfinance_bank", BankProperty.SLUG)
+    if bank is None:
+        raise LookupError("Missing Kuda directory record")
+    key = os.environ["FLUTTERWAVE_SECRET_KEY"]
+    with Nuban(key, PaymentProvider.FLUTTERWAVE) as client:
+        return client.validate_account(account_number, bank)
+```
+
+Both providers expose the same result types. Unrecognized card brands and
+funding types map to `CardBrand.UNKNOWN` and `CardType.UNKNOWN`.
 
 Pass exactly ten account digits and only the first six card digits as strings.
 Both methods return a typed success or failure. Check `status` before accessing
@@ -173,7 +194,7 @@ overall. A per-call override applies only to that request.
 
 Use mock transports for tests. Keep credentials on the server and avoid
 logging authorization headers, full URLs, payloads and responses. Account
-numbers can appear in query parameters. Online Flutterwave support is still in development.
+numbers can appear in query parameters.
 
 ## Development
 

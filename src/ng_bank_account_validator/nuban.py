@@ -6,7 +6,7 @@ from types import TracebackType
 
 import httpx
 
-from . import _paystack
+from . import _flutterwave, _paystack
 from ._http import HttpClient, RequestError
 from .checksum import _digits, _is_nuban_code, validate_checksum
 from .directory import BANKS, WEIGHTED_BANKS
@@ -40,7 +40,7 @@ def _valid_code(code: str | None) -> bool:
 
 
 class Nuban:
-    """Use static methods offline or create a server-side Paystack client."""
+    """Use static methods offline or create a server-side provider client."""
 
     def __init__(
         self,
@@ -50,8 +50,12 @@ class Nuban:
         timeout_ms: int = 10_000,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
-        if provider is not PaymentProvider.PAYSTACK:
-            raise ValueError("Only Paystack is currently supported for online lookups")
+        if provider is PaymentProvider.FLUTTERWAVE:
+            self._account = _flutterwave.account
+            self._card = _flutterwave.card
+        else:
+            self._account = _paystack.account
+            self._card = _paystack.card
         self._provider = provider
         self._http = HttpClient(
             api_key, provider, timeout_ms=timeout_ms, transport=transport
@@ -92,7 +96,7 @@ class Nuban:
         else:
             return Failure("Invalid provider bank code", Code.INVALID_BANK_CODE)
         try:
-            return _paystack.account(self._http, account_number, code, timeout_ms)
+            return self._account(self._http, account_number, code, timeout_ms)
         except RequestError as error:
             return Failure(str(error), error.code)
 
@@ -103,7 +107,7 @@ class Nuban:
         if not _digits(first_six_digits, 6):
             return Failure("Expected six BIN digits", Code.INVALID_CARD_BIN)
         try:
-            return _paystack.card(self._http, first_six_digits, timeout_ms)
+            return self._card(self._http, first_six_digits, timeout_ms)
         except RequestError as error:
             return Failure(str(error), error.code)
 

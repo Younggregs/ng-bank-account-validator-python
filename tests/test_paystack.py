@@ -155,7 +155,7 @@ def test_failures() -> None:
 
 def test_no_request() -> None:
     with pytest.raises(ValueError):
-        Nuban("dummy", PaymentProvider.FLUTTERWAVE)
+        Nuban("dummy", "invalid")  # type: ignore[arg-type]
     transport = httpx.MockTransport(lambda _: pytest.fail("Unexpected request"))
     bank = Bank(id=1, slug="example", name="Example", code="011")
     unsupported = Bank(
