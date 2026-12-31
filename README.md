@@ -43,6 +43,28 @@ The snapshot includes historical institutions. Check `historical_reason`
 and verify current availability with the provider before routing payments.
 Only 32 records have documented checksum prefixes.
 
+## Find a bank or match an account number
+
+```python
+from ng_bank_account_validator import WEIGHTED_BANKS, BankProperty, Nuban
+
+first = Nuban.get_bank("000016", BankProperty.CODE)
+assert first is not None and first.slug == "first_bank_of_nigeria"
+
+matches = Nuban.get_possible_nuban_banks("0000014579")
+assert first in matches
+shortlist = Nuban.get_possible_nuban_banks("0000014579", WEIGHTED_BANKS)
+```
+
+Use `BankProperty.SLUG` or `CODE` for exact directory lookups, including
+historical records. `OLD_CODE` searches only the weighted list. A missing
+record returns `None`.
+
+Checksum matching preserves the order of the supplied bank sequence and
+skips historical records and banks without a valid checksum prefix.
+Malformed account numbers return an empty list. Multiple banks can match
+the same number, so ask the user to confirm the bank.
+
 ## Bank records
 
 Use `Bank` to describe a custom directory entry. Keep the directory identifier,
