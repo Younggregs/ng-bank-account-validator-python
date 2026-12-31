@@ -24,6 +24,30 @@ Generation requires a nine-digit serial and a valid prefix. Malformed inputs
 raise `TypeError`. Validation accepts a ten-digit account number and returns
 `False` for malformed inputs or a mismatched digit.
 
+## Bank records
+
+Use `Bank` to describe a custom directory entry. Keep the directory identifier,
+checksum prefix and provider codes separate. This example uses fictional data.
+
+```python
+from ng_bank_account_validator import Bank, PaymentProvider
+
+bank = Bank(
+    id=1,
+    name="Example Bank",
+    slug="example_bank",
+    code="000001",
+    nuban_code="000011",
+    provider_codes={PaymentProvider.PAYSTACK: "011"},
+)
+assert bank.provider_codes[PaymentProvider.PAYSTACK] == "011"
+assert PaymentProvider.FLUTTERWAVE not in bank.provider_codes
+```
+
+A missing provider key means the mapping is unverified. Use an explicit
+`None` for confirmed lack of support. Records and their provider mappings
+are read-only. Use `dataclasses.replace` to create a modified copy.
+
 ## Development
 
 With uv installed, run the following from the project root.
