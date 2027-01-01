@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from math import isfinite
 from types import TracebackType
-from typing import Literal
+from typing import Literal, TypeVar, overload
 
 import httpx
 
@@ -13,10 +13,10 @@ from ._bank_index import _normalize, _valid_code
 from ._bank_lists import live, offline, validate_mode
 from ._http import AsyncHttpClient, HttpClient, RequestError
 from ._provider_banks import fetch_banks, fetch_banks_async
-from .bank_list import BankListResponse
+from .bank_list import BankListResponse, EnrichedBank, ProviderBank
 from .checksum import _digits, _is_nuban_code, validate_checksum
 from .directory import BANKS, WEIGHTED_BANKS
-from .enums import BankProperty, PaymentProvider, ProviderCodeStatus
+from .enums import BankMappingStatus, BankProperty, PaymentProvider, ProviderCodeStatus
 from .enums import ValidationErrorCode as Code
 from .models import Bank
 from .responses import AccountValidationResponse, CardBinResponse, Failure
@@ -32,6 +32,39 @@ def _has_bank_fields(bank: Bank) -> bool:
             for value in (bank.name, bank.slug, bank.code)
         )
     )
+
+
+_Entry = Bank | ProviderBank
+_T = TypeVar("_T", bound=_Entry)
+
+
+def _valid_entry(entry: _Entry) -> bool:
+    if isinstance(entry, Bank):
+        return _has_bank_fields(entry)
+    return (
+        isinstance(entry, ProviderBank)
+        and isinstance(entry.provider, PaymentProvider)
+        and _valid_code(entry.provider_code)
+        and isinstance(entry.name, str)
+        and bool(entry.name.strip())
+    )
+
+
+def _metadata(entry: _Entry) -> Bank | None:
+    if isinstance(entry, Bank):
+        return entry
+    if (
+        isinstance(entry, EnrichedBank)
+        and entry.mapping_status == BankMappingStatus.VERIFIED
+    ):
+        bank = entry.bank
+        if (
+            isinstance(bank, Bank)
+            and _has_bank_fields(bank)
+            and bank.provider_codes.get(entry.provider) == entry.provider_code
+        ):
+            return bank
+    return None
 
 
 _DEFAULT_CACHE = BankCacheOptions()
@@ -59,10 +92,22 @@ class _Lookups:
         self._provider = provider
 
     def _resolve_code(
-        self, account_number: str, bank_code: str | Bank
+        self, account_number: str, bank_code: str | _Entry
     ) -> str | Failure:
         if not _digits(account_number, 10):
             return Failure("Expected ten account digits", Code.INVALID_ACCOUNT_NUMBER)
+        if isinstance(bank_code, ProviderBank):
+            if not _valid_entry(bank_code):
+                return Failure("Invalid provider bank code", Code.INVALID_BANK_CODE)
+            canonical = _metadata(bank_code)
+            if canonical is None:
+                if bank_code.provider == self._provider and (
+                    not isinstance(bank_code, EnrichedBank)
+                    or bank_code.mapping_status == BankMappingStatus.UNMAPPED
+                ):
+                    return bank_code.provider_code
+                return Failure("No verified bank code", Code.BANK_CODE_UNAVAILABLE)
+            bank_code = canonical
         if isinstance(bank_code, Bank) and _has_bank_fields(bank_code):
             code = self.get_provider_bank_code(bank_code, self._provider)
             if code is None:
@@ -91,16 +136,29 @@ class _Lookups:
         return None
 
     @staticmethod
+    @overload
+    def get_possible_nuban_banks(
+        account_number: str, banks: Sequence[_T]
+    ) -> list[_T]: ...
+
+    @staticmethod
+    @overload
     def get_possible_nuban_banks(
         account_number: str, banks: Sequence[Bank] = BANKS
-    ) -> list[Bank]:
+    ) -> list[Bank]: ...
+
+    @staticmethod
+    def get_possible_nuban_banks(
+        account_number: str, banks: Sequence[_Entry] = BANKS
+    ) -> Sequence[_Entry]:
         """Return non-historical checksum matches in input order."""
         if not _digits(account_number, 10) or not isinstance(banks, Sequence):
             return []
         return [
-            bank
-            for bank in banks
-            if isinstance(bank, Bank)
+            entry
+            for entry in banks
+            if _valid_entry(entry)
+            and (bank := _metadata(entry)) is not None
             and bank.nuban_code is not None
             and not bank.historical_reason
             and _has_bank_fields(bank)
@@ -134,6 +192,19 @@ class _Lookups:
         return _Lookups.search_banks(provider=provider, banks=banks)
 
     @staticmethod
+    @overload
+    def search_banks(
+        query: str = "",
+        *,
+        banks: Sequence[_T],
+        provider: PaymentProvider | None = None,
+        include_historical: bool = False,
+        has_nuban_code: bool | None = None,
+        limit: int | None = None,
+    ) -> list[_T]: ...
+
+    @staticmethod
+    @overload
     def search_banks(
         query: str = "",
         *,
@@ -142,7 +213,18 @@ class _Lookups:
         include_historical: bool = False,
         has_nuban_code: bool | None = None,
         limit: int | None = None,
-    ) -> list[Bank]:
+    ) -> list[Bank]: ...
+
+    @staticmethod
+    def search_banks(
+        query: str = "",
+        *,
+        banks: Sequence[_Entry] = BANKS,
+        provider: PaymentProvider | None = None,
+        include_historical: bool = False,
+        has_nuban_code: bool | None = None,
+        limit: int | None = None,
+    ) -> Sequence[_Entry]:
         """Return exact matches first, preserving order within each group."""
         if (
             not isinstance(query, str)
@@ -166,54 +248,73 @@ class _Lookups:
         if raw and not term:
             return []
 
-        exact: list[Bank] = []
-        partial: list[Bank] = []
-        for bank in banks:
-            if not isinstance(bank, Bank) or not _has_bank_fields(bank):
+        exact: list[_Entry] = []
+        partial: list[_Entry] = []
+        for entry in banks:
+            if not _valid_entry(entry):
                 continue
-            if bank.historical_reason and not include_historical:
+            bank = _metadata(entry)
+            if bank and bank.historical_reason and not include_historical:
                 continue
-            if (
-                has_nuban_code is not None
-                and _is_nuban_code(bank.nuban_code) != has_nuban_code
-            ):
+            has_prefix = bank is not None and _is_nuban_code(bank.nuban_code)
+            if has_nuban_code is not None and has_prefix != has_nuban_code:
                 continue
-            codes: Sequence[str | None]
-            if provider is not None:
-                code = _Lookups.get_provider_bank_code(bank, provider)
+            codes: list[str | None] = []
+            if isinstance(entry, ProviderBank):
+                if provider is not None and entry.provider != provider:
+                    continue
+                codes.append(entry.provider_code)
+            elif provider is not None:
+                code = _Lookups.get_provider_bank_code(entry, provider)
                 if not isinstance(code, str):
                     continue
-                codes = (code,)
-            else:
-                codes = (bank.code, bank.old_code, *bank.provider_codes.values())
+                codes.append(code)
+            if provider is None and bank:
+                codes.extend((bank.code, bank.old_code, *bank.provider_codes.values()))
 
             if not term or any(
                 _valid_code(c) and c.lower() == raw for c in codes if isinstance(c, str)
             ):
-                exact.append(bank)
+                exact.append(entry)
                 continue
-            names = [
-                _normalize(n)
-                for n in (bank.name, bank.slug, *bank.aliases)
-                if isinstance(n, str)
-            ]
+            labels = [entry.name]
+            if bank:
+                labels.extend((bank.name, bank.slug, *bank.aliases))
+            names = [_normalize(n) for n in labels if isinstance(n, str)]
             if term in names:
-                exact.append(bank)
+                exact.append(entry)
             elif any(term in name for name in names):
-                partial.append(bank)
+                partial.append(entry)
         return (exact + partial)[:limit]
 
     @staticmethod
+    @overload
+    def rank_banks(
+        banks: Sequence[_T],
+        weights_by_slug: Mapping[str, float] | None = None,
+    ) -> list[_T]: ...
+
+    @staticmethod
+    @overload
     def rank_banks(
         banks: Sequence[Bank] = BANKS,
         weights_by_slug: Mapping[str, float] | None = None,
-    ) -> list[Bank]:
+    ) -> list[Bank]: ...
+
+    @staticmethod
+    def rank_banks(
+        banks: Sequence[_Entry] = BANKS,
+        weights_by_slug: Mapping[str, float] | None = None,
+    ) -> Sequence[_Entry]:
         """Rank by override, record or bundled weight, placing historical banks last."""
         if not isinstance(banks, Sequence):
             return []
         overrides = weights_by_slug if isinstance(weights_by_slug, Mapping) else {}
 
-        def sort_key(bank: Bank) -> tuple[bool, float]:
+        def sort_key(entry: _Entry) -> tuple[bool, float]:
+            bank = _metadata(entry)
+            if bank is None:
+                return False, 0
             historical = bool(bank.historical_reason)
             for score in (
                 overrides.get(bank.slug),
@@ -229,7 +330,7 @@ class _Lookups:
             return historical, 0
 
         return sorted(
-            (b for b in banks if isinstance(b, Bank) and _has_bank_fields(b)),
+            (b for b in banks if _valid_entry(b)),
             key=sort_key,
         )
 
@@ -289,7 +390,7 @@ class Nuban(_Lookups):
     def validate_account(
         self,
         account_number: str,
-        bank_code: str | Bank,
+        bank_code: str | _Entry,
         *,
         timeout_ms: int | None = None,
     ) -> AccountValidationResponse:
@@ -379,7 +480,7 @@ class AsyncNuban(_Lookups):
     async def validate_account(
         self,
         account_number: str,
-        bank_code: str | Bank,
+        bank_code: str | _Entry,
         *,
         timeout_ms: int | None = None,
     ) -> AccountValidationResponse:
