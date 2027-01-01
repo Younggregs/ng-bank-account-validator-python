@@ -52,9 +52,9 @@ def test_invalid_limit(limit: int) -> None:
 
 def test_malformed_inputs() -> None:
     assert not Nuban.search_banks("---")
-    assert not Nuban.search_banks(provider="bad")  # type: ignore[arg-type]
+    assert not Nuban.search_banks(provider="bad")  # type: ignore[call-overload]
     assert not Nuban.search_banks(banks=[replace(A, code=" ")])
-    assert not Nuban.rank_banks(None)  # type: ignore[arg-type]
+    assert not Nuban.rank_banks(None)  # type: ignore[call-overload]
 
 
 def test_ranking() -> None:

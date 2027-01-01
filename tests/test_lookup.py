@@ -62,5 +62,5 @@ def test_invalid_account(account: str) -> None:
 
 
 def test_invalid_directory() -> None:
-    assert Nuban.get_possible_nuban_banks("0000014579", None) == []  # type: ignore[arg-type]
-    assert Nuban.get_possible_nuban_banks("0000014579", [None]) == []  # type: ignore[list-item]
+    assert Nuban.get_possible_nuban_banks("0000014579", None) == []  # type: ignore[call-overload]
+    assert Nuban.get_possible_nuban_banks("0000014579", [None]) == []  # type: ignore[type-var]

@@ -70,6 +70,26 @@ matching both the name and provider code gets metadata. New banks remain
 `result.metadata.mapping_counts` and `result.metadata.warnings` for details.
 A failed page discards the entire refresh.
 
+### Select and validate a listing
+
+Pass a successful result's `data` to `Nuban.search_banks("Kuda", banks=result.data)`,
+`Nuban.rank_banks(result.data)` or `Nuban.get_possible_nuban_banks(number, result.data)`.
+Each helper returns the original rows. Provider filters select the source of
+a listing. Live and unmapped rows remain searchable by name and exact code.
+Only verified hybrid rows gain canonical names, aliases, slug weights and
+checksum prefixes. Rows without metadata score zero and retain their order
+among equal scores.
+
+Pass a selected row to `client.validate_account(number, row)`. Live and
+unmapped rows work only with their source provider. Live mode skips mapping
+checks. A verified row can use a different provider's explicit mapping.
+Ambiguous and conflicting rows fail locally with `BANK_CODE_UNAVAILABLE`.
+A string sends the provider code unchanged.
+
+Keep the snapshot on the server. Resolve browser selections against it and
+reject missing or duplicate matches. Never trust browser-supplied metadata
+or mapping statuses.
+
 ### Hybrid caching
 
 Reuse a client to share its in-memory hybrid snapshot. By default a snapshot
