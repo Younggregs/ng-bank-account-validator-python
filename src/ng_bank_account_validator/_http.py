@@ -90,6 +90,7 @@ class _Provider:
             raise ValueError("API key must contain only visible ASCII characters")
         if not isinstance(provider, PaymentProvider):
             raise ValueError("Unsupported payment provider")
+        self.provider = provider
         self._origin = _ORIGINS[provider]
         self._timeout = _seconds(timeout_ms)
 
