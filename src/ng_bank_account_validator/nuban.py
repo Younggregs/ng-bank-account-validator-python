@@ -7,6 +7,7 @@ from types import TracebackType
 import httpx
 
 from . import _flutterwave, _paystack
+from ._bank_index import _normalize, _valid_code
 from ._http import AsyncHttpClient, HttpClient, RequestError
 from .checksum import _digits, _is_nuban_code, validate_checksum
 from .directory import BANKS, WEIGHTED_BANKS
@@ -29,14 +30,6 @@ def _has_bank_fields(bank: Bank) -> bool:
 
 
 _DEFAULT_WEIGHTS = {bank.slug: bank.weight for bank in WEIGHTED_BANKS}
-
-
-def _normalize(text: str) -> str:
-    return "".join(char for char in text.lower() if char.isalnum())
-
-
-def _valid_code(code: str | None) -> bool:
-    return isinstance(code, str) and code.isascii() and code.isalnum()
 
 
 class _Lookups:

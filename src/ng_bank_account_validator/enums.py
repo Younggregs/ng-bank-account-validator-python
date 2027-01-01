@@ -55,3 +55,16 @@ class ValidationErrorCode(str, Enum):
     PROVIDER_ERROR = "PROVIDER_ERROR"
     INVALID_RESPONSE = "INVALID_RESPONSE"
     UNKNOWN_ERROR = "UNKNOWN_ERROR"
+
+
+class BankRetrievalMode(str, Enum):
+    OFFLINE = "offline"
+    LIVE = "live"
+    HYBRID = "hybrid"
+
+
+class BankMappingStatus(str, Enum):
+    VERIFIED = "VERIFIED"
+    UNMAPPED = "UNMAPPED"
+    AMBIGUOUS = "AMBIGUOUS"
+    CONFLICT = "CONFLICT"
