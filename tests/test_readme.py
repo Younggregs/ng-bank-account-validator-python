@@ -30,6 +30,14 @@ def test_readme(source: str, monkeypatch: pytest.MonkeyPatch) -> None:
     def respond(request: httpx.Request) -> httpx.Response:
         assert request.headers["authorization"] == "Bearer dummy"
         is_flutterwave = request.url.host == "api.flutterwave.com"
+        if request.url.path == "/v3/banks/NG":
+            return httpx.Response(
+                200,
+                json={
+                    "status": "success",
+                    "data": [{"name": "Kuda", "code": "090267"}],
+                },
+            )
         if request.url.path.endswith("/resolve"):
             if is_flutterwave:
                 assert json.loads(request.content) == {
@@ -80,3 +88,5 @@ def test_readme(source: str, monkeypatch: pytest.MonkeyPatch) -> None:
     if "resolve_account" in namespace:
         result = asyncio.run(namespace["resolve_account"](number))
         assert result.data.account_name == "Example"
+    if "listings" in namespace:
+        assert namespace["listings"] == [("Kuda", "090267")]

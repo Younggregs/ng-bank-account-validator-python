@@ -8,7 +8,10 @@ import httpx
 
 from . import _flutterwave, _paystack
 from ._bank_index import _normalize, _valid_code
+from ._bank_lists import offline, online, validate_mode
 from ._http import AsyncHttpClient, HttpClient, RequestError
+from ._provider_banks import fetch_banks, fetch_banks_async
+from .bank_list import BankListResponse
 from .checksum import _digits, _is_nuban_code, validate_checksum
 from .directory import BANKS, WEIGHTED_BANKS
 from .enums import BankProperty, PaymentProvider, ProviderCodeStatus
@@ -252,6 +255,19 @@ class Nuban(_Lookups):
     ) -> None:
         self.close()
 
+    def get_banks(
+        self, *, mode: str = "hybrid", timeout_ms: int | None = None
+    ) -> BankListResponse:
+        """List bundled, live or reconciled Nigerian banks."""
+        try:
+            selected = validate_mode(mode, timeout_ms)
+            if selected == "offline":
+                return offline(self._provider)
+            rows = fetch_banks(self._http, timeout_ms)
+            return online(self._provider, selected, rows)
+        except RequestError as error:
+            return Failure(str(error), error.code)
+
     def validate_account(
         self,
         account_number: str,
@@ -315,6 +331,19 @@ class AsyncNuban(_Lookups):
         traceback: TracebackType | None,
     ) -> None:
         await self.aclose()
+
+    async def get_banks(
+        self, *, mode: str = "hybrid", timeout_ms: int | None = None
+    ) -> BankListResponse:
+        """List bundled, live or reconciled Nigerian banks."""
+        try:
+            selected = validate_mode(mode, timeout_ms)
+            if selected == "offline":
+                return offline(self._provider)
+            rows = await fetch_banks_async(self._http, timeout_ms)
+            return online(self._provider, selected, rows)
+        except RequestError as error:
+            return Failure(str(error), error.code)
 
     async def validate_account(
         self,
