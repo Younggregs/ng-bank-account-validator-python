@@ -131,6 +131,11 @@ class _Snapshot:
                     or len(self._seen) >= _MAX_PAGES - 1
                 ):
                     raise invalid()
+                # JSON can contain lone surrogates that HTTPX cannot URL-encode.
+                try:
+                    cursor.encode("utf-8")
+                except UnicodeEncodeError:
+                    raise invalid() from None
                 self._seen.add(cursor)
                 self.request["params"]["next"] = cursor
                 return None

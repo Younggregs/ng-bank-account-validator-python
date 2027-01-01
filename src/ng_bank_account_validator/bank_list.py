@@ -54,7 +54,7 @@ class BankListWarning:
     code: Literal[
         "STALE_CACHE", "BUNDLED_FALLBACK", "INCOMPLETE_SNAPSHOT", "MAPPING_CONFLICT"
     ]
-    message: str
+    message: str = field(repr=False)
     error_code: ValidationErrorCode | None = None
 
 
@@ -87,7 +87,7 @@ _Row = TypeVar("_Row", bound=Bank | ProviderBank)
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BankListSuccess(Generic[_Mode, _Row]):
-    message: str
+    message: str = field(repr=False)
     provider: PaymentProvider
     mode: _Mode
     data: tuple[_Row, ...] = field(repr=False)
