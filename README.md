@@ -1,20 +1,27 @@
 # ng-bank-account-validator
 
-Python 3.10+ library for offline Nigerian bank searches, NUBAN checksums and
+Python 3.10+ library for offline, live and hybrid Nigerian bank listings, NUBAN checksums and
 Paystack and Flutterwave account and card BIN lookups. A matching checksum
 cannot confirm that an account exists or identify its owner.
 
 [Quick start](#quick-start) · [API reference](#api-reference) ·
-[Provider lookups](#paystack-and-flutterwave-lookups) ·
+[Bank listings](#retrieve-nigerian-banks) · [Provider lookups](#paystack-and-flutterwave-lookups) ·
 [Async](#asynchronous-lookups) · [Errors](#handling-failures) ·
 [Directory](#offline-directory)
+
+## New in 1.1.0
+
+Use `get_banks()` on either client to retrieve provider listings, match them
+to the bundled directory and pass selected rows through search, ranking,
+checksum matching and account validation. Hybrid mode caches results per
+client. Existing offline methods continue to work without credentials.
 
 ## Quick start
 
 Install the package in a Python 3.10+ virtual environment.
 
 ```sh
-python -m pip install ng-bank-account-validator
+python -m pip install --upgrade ng-bank-account-validator
 ```
 
 Start with a Nigerian Uniform Bank Account Number (NUBAN) checksum. These
@@ -141,13 +148,15 @@ Parameters after `*` must be passed by name.
 
 ### Provider clients
 
-Construct `Nuban(api_key, provider, *, timeout_ms=10000, transport=None)`
+Construct `Nuban(api_key, provider, *, timeout_ms=10000, bank_cache=BankCacheOptions(), transport=None)`
 or `AsyncNuban` with the same arguments. Choose `PaymentProvider.PAYSTACK`
 or `PaymentProvider.FLUTTERWAVE`. The environment variable names used below
 are examples. Your application reads the key and passes it to the client.
 
 | Method | Result |
 | --- | --- |
+| `get_banks(*, mode="hybrid", timeout_ms=None, force_refresh=False)` | `BankListResponse` |
+| `clear_bank_cache()` | Clears locally on both clients without awaiting |
 | `validate_account(account_number, bank_code, *, timeout_ms=None)` | `AccountValidationResponse` |
 | `resolve_card_bin(first_six_digits, *, timeout_ms=None)` | `CardBinResponse` |
 | `close()` on the sync client or `await aclose()` on the async client | Releases connections |
@@ -160,7 +169,7 @@ authorization header.
 
 ### Response types
 
-Both lookups return either `Success` with `status=True`, `message` and `data`,
+Account and card lookups return either `Success` with `status=True`, `message` and `data`,
 or `Failure` with `status=False`, `message` and `error_code`.
 
 | Success payload | Fields |
@@ -352,8 +361,8 @@ assert ranked[0].slug == "first_bank_of_nigeria"
 ```
 
 Search ignores case, spacing and punctuation in names, slugs and aliases.
-Codes require an exact match ignoring case. A provider filter restricts results
-to mapped banks and code matches to that provider. Exact results precede
+Codes require an exact match ignoring case. A provider filter selects mapped directory banks or listings from that
+provider and restricts code matches to its codes. Exact results precede
 partial names. Omit the query to filter only, or pass a custom sequence with
 `banks=`. Historical records are hidden unless `include_historical=True`.
 

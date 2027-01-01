@@ -3,6 +3,7 @@
 import subprocess
 import tarfile
 import zipfile
+from email.parser import BytesParser
 from pathlib import Path
 
 PACKAGE = "ng_bank_account_validator"
@@ -16,8 +17,16 @@ def check_files(label: str, actual: set[str], expected: set[str]) -> None:
         )
 
 
-def main() -> None:
-    dist = Path("dist")
+def check_metadata(raw: bytes, stem: str) -> None:
+    metadata = BytesParser().parsebytes(raw, headersonly=True)
+    if (
+        metadata["Name"] != PACKAGE.replace("_", "-")
+        or stem != f"{PACKAGE}-{metadata['Version']}"
+    ):
+        raise SystemExit("Distribution metadata differs from the package filename")
+
+
+def main(dist: Path = Path("dist")) -> None:
     (wheel,) = dist.glob("*.whl")
     (archive,) = dist.glob("*.tar.gz")
     stem = archive.name.removesuffix(".tar.gz")
@@ -37,6 +46,10 @@ def main() -> None:
         }
     )
     with tarfile.open(archive) as source:
+        info = source.extractfile(f"{stem}/PKG-INFO")
+        if info is None:
+            raise SystemExit("Missing source metadata")
+        check_metadata(info.read(), stem)
         expected = tracked | {
             "LICENSE",
             "README.md",
@@ -51,6 +64,7 @@ def main() -> None:
         )
 
     with zipfile.ZipFile(wheel) as built:
+        check_metadata(built.read(f"{stem}.dist-info/METADATA"), stem)
         files = {name[4:] for name in tracked if name.startswith("src/")}
         metadata = {"METADATA", "WHEEL", "RECORD", "licenses/LICENSE"}
         check_files(
@@ -65,4 +79,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dist", type=Path, default=Path("dist"))
+    main(parser.parse_args().dist)

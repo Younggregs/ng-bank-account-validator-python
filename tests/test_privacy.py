@@ -73,3 +73,42 @@ def test_validate_country_before_unicode_case_conversion(
     with Nuban("dummy", provider, transport=transport) as client:
         result = client.resolve_card_bin("001234")
         assert not result.status and result.error_code == Code.INVALID_RESPONSE
+
+
+@pytest.mark.parametrize("status", [302, 307, 308])
+def test_list_redirects_are_rejected(status: int) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "api.paystack.co"
+        return httpx.Response(status, headers={"Location": "https://example.org/"})
+
+    with Nuban(
+        "dummy", PaymentProvider.PAYSTACK, transport=httpx.MockTransport(respond)
+    ) as client:
+        result = client.get_banks()
+        assert not result.status and result.error_code == Code.PROVIDER_ERROR
+
+
+def test_invalid_cursor_fails_without_disclosing_payload() -> None:
+    payload = {
+        "status": True,
+        "data": [
+            dict(
+                name="Bank",
+                code="001",
+                active=True,
+                country="Nigeria",
+                currency="NGN",
+                type="nuban",
+            )
+        ],
+        "meta": {"next": "private\ud800"},
+    }
+    import json
+
+    transport = httpx.MockTransport(
+        lambda _: httpx.Response(200, content=json.dumps(payload))
+    )
+    with Nuban("dummy", PaymentProvider.PAYSTACK, transport=transport) as client:
+        result = client.get_banks(mode="live")
+        assert not result.status and result.error_code == Code.INVALID_RESPONSE
+        assert "private" not in result.message
