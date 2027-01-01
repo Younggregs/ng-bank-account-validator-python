@@ -68,7 +68,33 @@ Hybrid keeps provider names and order. Only an active directory identity
 matching both the name and provider code gets metadata. New banks remain
 `UNMAPPED`. Review `CONFLICT` and `AMBIGUOUS` rows before routing. Inspect
 `result.metadata.mapping_counts` and `result.metadata.warnings` for details.
-A failed page fails the entire lookup.
+A failed page discards the entire refresh.
+
+### Hybrid caching
+
+Reuse a client to share its in-memory hybrid snapshot. By default a snapshot
+is fresh for 24 hours and eligible for fallback for seven days from retrieval.
+Pass `bank_cache=BankCacheOptions(ttl_ms=60000, max_age_ms=3600000)` to either
+client for one minute of freshness and a maximum age of one hour. Import
+`BankCacheOptions` from `ng_bank_account_validator`. Pass `bank_cache=False`
+to disable snapshot storage. Live and offline modes bypass the cache.
+
+- Use `get_banks(force_refresh=True)` to refresh hybrid data immediately.
+  Calls with the same timeout share a pending refresh. Cancelling one async
+  caller leaves the others running.
+- Call `client.clear_bank_cache()` to discard the snapshot. Earlier refreshes
+  can finish for their callers but cannot repopulate the cleared cache.
+- Network failures, timeouts, rate limits, provider outages and malformed
+  responses can return a previous snapshot (`STALE_CACHE`) or bundled provider
+  mappings (`BUNDLED_FALLBACK`). Authentication and permission errors still fail.
+- If a refresh removes at least half the rows, the client keeps the eligible
+  previous list with an `INCOMPLETE_SNAPSHOT` warning until another refresh
+  confirms the reduction.
+
+Check `metadata.is_stale`, `metadata.source`, `metadata.synced_at` and
+`metadata.warnings` before relying on availability. Bundled fallback remains
+available with storage disabled. Use live mode when a provider failure must
+return an error.
 
 Import public names from `ng_bank_account_validator`. Keep account numbers,
 BINs and codes as strings. A leading zero is significant.

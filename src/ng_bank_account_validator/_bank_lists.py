@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from dataclasses import replace
 from datetime import datetime, timezone
 from functools import lru_cache
+from typing import Literal
 
 from ._bank_index import BankIndex, _normalize
 from ._http import RequestError
@@ -27,9 +28,11 @@ from .enums import (
 from .models import Bank
 
 
-def validate_mode(mode: str, timeout_ms: int | None) -> Mode:
+def validate_mode(mode: str, timeout_ms: int | None, force: bool) -> Mode:
     if (
-        not isinstance(mode, str)
+        not isinstance(force, bool)
+        or (force and mode != Mode.HYBRID)
+        or not isinstance(mode, str)
         or mode not in tuple(Mode)
         or (mode == Mode.OFFLINE and timeout_ms is not None)
     ):
@@ -114,10 +117,8 @@ def _reconcile(rows: tuple[ProviderBank, ...]) -> tuple[EnrichedBank, ...]:
     return tuple(result)
 
 
-def online(
-    provider: PaymentProvider, mode: Mode, rows: tuple[ProviderBank, ...]
-) -> BankListResponse:
-    metadata = BankListMetadata(
+def _metadata(rows: tuple[ProviderBank, ...]) -> BankListMetadata:
+    return BankListMetadata(
         source="provider",
         synced_at=datetime.now(timezone.utc)
         .isoformat(timespec="milliseconds")
@@ -125,14 +126,22 @@ def online(
         is_stale=False,
         total=len(rows),
     )
-    if mode is Mode.LIVE:
-        return BankListSuccess(
-            provider=provider,
-            mode=Mode.LIVE,
-            message="Banks retrieved",
-            data=rows,
-            metadata=metadata,
-        )
+
+
+def live(provider: PaymentProvider, rows: tuple[ProviderBank, ...]) -> BankListResponse:
+    return BankListSuccess(
+        provider=provider,
+        mode=Mode.LIVE,
+        message="Banks retrieved",
+        data=rows,
+        metadata=_metadata(rows),
+    )
+
+
+def hybrid(
+    provider: PaymentProvider, rows: tuple[ProviderBank, ...]
+) -> BankListSuccess[Literal[Mode.HYBRID], EnrichedBank]:
+    metadata = _metadata(rows)
     enriched = _reconcile(rows)
     counts = Counter(r.mapping_status for r in enriched)
     warnings: tuple[BankListWarning, ...] = ()

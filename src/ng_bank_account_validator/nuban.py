@@ -3,12 +3,14 @@
 from collections.abc import Mapping, Sequence
 from math import isfinite
 from types import TracebackType
+from typing import Literal
 
 import httpx
 
 from . import _flutterwave, _paystack
+from ._bank_cache import BankCache, BankCacheOptions
 from ._bank_index import _normalize, _valid_code
-from ._bank_lists import offline, online, validate_mode
+from ._bank_lists import live, offline, validate_mode
 from ._http import AsyncHttpClient, HttpClient, RequestError
 from ._provider_banks import fetch_banks, fetch_banks_async
 from .bank_list import BankListResponse
@@ -32,10 +34,17 @@ def _has_bank_fields(bank: Bank) -> bool:
     )
 
 
+_DEFAULT_CACHE = BankCacheOptions()
 _DEFAULT_WEIGHTS = {bank.slug: bank.weight for bank in WEIGHTED_BANKS}
 
 
 class _Lookups:
+    _cache: BankCache
+
+    def clear_bank_cache(self) -> None:
+        """Forget hybrid results and detach in-progress refreshes."""
+        self._cache.clear()
+
     def __init__(self, provider: PaymentProvider) -> None:
         if provider is PaymentProvider.FLUTTERWAVE:
             self._account_request = _flutterwave.account_request
@@ -234,9 +243,11 @@ class Nuban(_Lookups):
         provider: PaymentProvider,
         *,
         timeout_ms: int = 10_000,
+        bank_cache: BankCacheOptions | Literal[False] = _DEFAULT_CACHE,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         super().__init__(provider)
+        self._cache = BankCache(provider, bank_cache, timeout_ms)
         self._http = HttpClient(
             api_key, provider, timeout_ms=timeout_ms, transport=transport
         )
@@ -256,15 +267,22 @@ class Nuban(_Lookups):
         self.close()
 
     def get_banks(
-        self, *, mode: str = "hybrid", timeout_ms: int | None = None
+        self,
+        *,
+        mode: str = "hybrid",
+        timeout_ms: int | None = None,
+        force_refresh: bool = False,
     ) -> BankListResponse:
         """List bundled, live or reconciled Nigerian banks."""
         try:
-            selected = validate_mode(mode, timeout_ms)
+            selected = validate_mode(mode, timeout_ms, force_refresh)
             if selected == "offline":
                 return offline(self._provider)
-            rows = fetch_banks(self._http, timeout_ms)
-            return online(self._provider, selected, rows)
+            if selected == "live":
+                return live(self._provider, fetch_banks(self._http, timeout_ms))
+            return self._cache.get(
+                timeout_ms, force_refresh, lambda: fetch_banks(self._http, timeout_ms)
+            )
         except RequestError as error:
             return Failure(str(error), error.code)
 
@@ -311,9 +329,11 @@ class AsyncNuban(_Lookups):
         provider: PaymentProvider,
         *,
         timeout_ms: int = 10_000,
+        bank_cache: BankCacheOptions | Literal[False] = _DEFAULT_CACHE,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         super().__init__(provider)
+        self._cache = BankCache(provider, bank_cache, timeout_ms)
         self._http = AsyncHttpClient(
             api_key, provider, timeout_ms=timeout_ms, transport=transport
         )
@@ -333,15 +353,26 @@ class AsyncNuban(_Lookups):
         await self.aclose()
 
     async def get_banks(
-        self, *, mode: str = "hybrid", timeout_ms: int | None = None
+        self,
+        *,
+        mode: str = "hybrid",
+        timeout_ms: int | None = None,
+        force_refresh: bool = False,
     ) -> BankListResponse:
         """List bundled, live or reconciled Nigerian banks."""
         try:
-            selected = validate_mode(mode, timeout_ms)
+            selected = validate_mode(mode, timeout_ms, force_refresh)
             if selected == "offline":
                 return offline(self._provider)
-            rows = await fetch_banks_async(self._http, timeout_ms)
-            return online(self._provider, selected, rows)
+            if selected == "live":
+                return live(
+                    self._provider, await fetch_banks_async(self._http, timeout_ms)
+                )
+            return await self._cache.get_async(
+                timeout_ms,
+                force_refresh,
+                lambda: fetch_banks_async(self._http, timeout_ms),
+            )
         except RequestError as error:
             return Failure(str(error), error.code)
 
