@@ -38,7 +38,7 @@ raise `TypeError`. Validation accepts a ten-digit account number and returns
 
 ## API reference
 
-### Bank listing types
+### Retrieve Nigerian banks
 
 `ProviderBank` identifies a listing by provider and string code. Keep leading
 zeros when storing codes. `EnrichedBank` adds a `BankMappingStatus` and only
@@ -47,8 +47,28 @@ carries a bundled `Bank` for a verified match. For example, Kuda uses
 
 `BankListResponse` is either a `Failure` or a `BankListSuccess`. Its success
 mode identifies the rows in the immutable data tuple. Offline uses `Bank`,
-live uses `ProviderBank`, and hybrid uses `EnrichedBank`. These types prepare
-for provider retrieval. Existing directory lookups remain offline.
+live uses `ProviderBank`, and hybrid uses `EnrichedBank`. Call `client.get_banks()` or
+`await client.get_banks()` on the server. Hybrid is the default. Both online
+modes accept `timeout_ms` per HTTP operation. Offline mode makes no request
+and rejects timeout overrides. Use `BANKS` directly without credentials.
+
+```python
+import os
+from ng_bank_account_validator import BankRetrievalMode, Nuban, PaymentProvider
+
+with Nuban(os.environ["FLUTTERWAVE_SECRET_KEY"], PaymentProvider.FLUTTERWAVE) as client:
+    result = client.get_banks(mode="hybrid")
+    if not result.status:
+        raise RuntimeError(result.error_code)
+    assert result.mode is BankRetrievalMode.HYBRID
+    listings = [(row.name, row.provider_code) for row in result.data]
+```
+
+Hybrid keeps provider names and order. Only an active directory identity
+matching both the name and provider code gets metadata. New banks remain
+`UNMAPPED`. Review `CONFLICT` and `AMBIGUOUS` rows before routing. Inspect
+`result.metadata.mapping_counts` and `result.metadata.warnings` for details.
+A failed page fails the entire lookup.
 
 Import public names from `ng_bank_account_validator`. Keep account numbers,
 BINs and codes as strings. A leading zero is significant.
