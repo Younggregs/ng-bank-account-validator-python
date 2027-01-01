@@ -1,5 +1,6 @@
 """Nigerian bank directory, checksum and provider lookups."""
 
+from ._bank_cache import BankCacheOptions
 from .bank_list import (
     BankListMetadata,
     BankListResponse,
@@ -32,6 +33,7 @@ from .responses import (
 )
 
 __all__ = [
+    "BankCacheOptions",
     "BankListMetadata",
     "BankListResponse",
     "BankListSuccess",
