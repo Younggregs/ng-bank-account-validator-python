@@ -38,6 +38,18 @@ raise `TypeError`. Validation accepts a ten-digit account number and returns
 
 ## API reference
 
+### Bank listing types
+
+`ProviderBank` identifies a listing by provider and string code. Keep leading
+zeros when storing codes. `EnrichedBank` adds a `BankMappingStatus` and only
+carries a bundled `Bank` for a verified match. For example, Kuda uses
+`50211` on Paystack and `090267` on Flutterwave.
+
+`BankListResponse` is either a `Failure` or a `BankListSuccess`. Its success
+mode identifies the rows in the immutable data tuple. Offline uses `Bank`,
+live uses `ProviderBank`, and hybrid uses `EnrichedBank`. These types prepare
+for provider retrieval. Existing directory lookups remain offline.
+
 Import public names from `ng_bank_account_validator`. Keep account numbers,
 BINs and codes as strings. A leading zero is significant.
 
